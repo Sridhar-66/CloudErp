@@ -15,6 +15,8 @@ const STATUS_CLASS: Record<string, string> = {
   approved: 'status-green', rejected: 'status-red', waitlisted: 'status-brass',
 }
 
+interface FormErrors { applicant_name?: string; contact_email?: string }
+
 export default function AdmissionsPage() {
   const { role, profile } = useUser()
   const supabase = createClient()
@@ -26,8 +28,11 @@ export default function AdmissionsPage() {
   const [showModal, setShowModal] = useState(false)
   const [editing, setEditing] = useState<Admission | null>(null)
   const [form, setForm] = useState<Partial<Admission>>({})
+  const [formErrors, setFormErrors] = useState<FormErrors>({})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const [filterStatus, setFilterStatus] = useState('all')
 
   useEffect(() => { loadData() }, [role])
 
@@ -57,6 +62,7 @@ export default function AdmissionsPage() {
   function openNew() {
     setEditing(null)
     setForm({ status: 'applied' })
+    setFormErrors({})
     setShowModal(true)
     setError(null)
   }
@@ -64,11 +70,21 @@ export default function AdmissionsPage() {
   function openEdit(a: Admission) {
     setEditing(a)
     setForm({ ...a })
+    setFormErrors({})
     setShowModal(true)
     setError(null)
   }
 
+  function validate(): boolean {
+    const errs: FormErrors = {}
+    if (!form.applicant_name?.trim()) errs.applicant_name = 'Applicant name is required.'
+    if (!form.contact_email?.trim()) errs.contact_email = 'Contact email is required.'
+    setFormErrors(errs)
+    return Object.keys(errs).length === 0
+  }
+
   async function handleSave() {
+    if (!validate()) return
     setSaving(true)
     setError(null)
     const payload = {
@@ -94,13 +110,25 @@ export default function AdmissionsPage() {
     setSaving(false)
   }
 
-  async function handleDelete(id: string) {
-    if (!confirm('Delete this admission record?')) return
-    await supabase.from('admissions').delete().eq('id', id)
+  async function handleWithdraw(a: Admission) {
+    if (!confirm(`Withdraw ${a.applicant_name}'s application? This will set the status to Rejected.`)) return
+    await supabase.from('admissions').update({ status: 'rejected' }).eq('id', a.id)
+    loadData()
+  }
+
+  async function handleDelete(a: Admission) {
+    if (!confirm(`Delete admission record for ${a.applicant_name}? This action cannot be undone.`)) return
+    await supabase.from('admissions').delete().eq('id', a.id)
     loadData()
   }
 
   const canWrite = role === 'principal' || role === 'super_admin'
+
+  const filtered = admissions.filter(a => {
+    const matchSearch = !search || a.applicant_name.toLowerCase().includes(search.toLowerCase()) || a.contact_email.toLowerCase().includes(search.toLowerCase())
+    const matchStatus = filterStatus === 'all' || a.status === filterStatus
+    return matchSearch && matchStatus
+  })
 
   if (loading) return <div className="loading">Loading admissions…</div>
 
@@ -114,10 +142,34 @@ export default function AdmissionsPage() {
         ) : undefined}
       />
 
+      <div className="toolbar">
+        <div className="toolbar-left">
+          <input
+            className="form-input"
+            style={{ width: 220, padding: '6px 0' }}
+            placeholder="Search applicant name or email…"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+          <select
+            className="form-select"
+            style={{ width: 160 }}
+            value={filterStatus}
+            onChange={e => setFilterStatus(e.target.value)}
+          >
+            <option value="all">All statuses</option>
+            {Object.entries(STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </div>
+        <div className="text-sm text-muted">{filtered.length} record{filtered.length !== 1 ? 's' : ''}</div>
+      </div>
+
       <div className="panel">
         <div className="table-wrapper">
-          {admissions.length === 0 ? (
-            <div className="empty-state">No admission records found.</div>
+          {filtered.length === 0 ? (
+            <div className="empty-state">
+              {search || filterStatus !== 'all' ? 'No records match your filters.' : 'No admission records found.'}
+            </div>
           ) : (
             <table className="data-table">
               <thead>
@@ -131,7 +183,7 @@ export default function AdmissionsPage() {
                 </tr>
               </thead>
               <tbody>
-                {admissions.map(a => (
+                {filtered.map(a => (
                   <tr key={a.id}>
                     <td>
                       <div style={{ fontWeight: 500 }}>{a.applicant_name}</div>
@@ -149,7 +201,10 @@ export default function AdmissionsPage() {
                       <td>
                         <div style={{ display: 'flex', gap: 8 }}>
                           <button className="btn btn-secondary btn-sm" onClick={() => openEdit(a)}>Edit</button>
-                          <button className="btn btn-danger btn-sm" onClick={() => handleDelete(a.id)}>Delete</button>
+                          {a.status !== 'rejected' && (
+                            <button className="btn btn-secondary btn-sm" onClick={() => handleWithdraw(a)}>Withdraw</button>
+                          )}
+                          <button className="btn btn-danger btn-sm" onClick={() => handleDelete(a)}>Delete</button>
                         </div>
                       </td>
                     )}
@@ -174,7 +229,12 @@ export default function AdmissionsPage() {
             <div className="form-row">
               <div className="form-group">
                 <label className="form-label">Applicant name *</label>
-                <input className="form-input" value={form.applicant_name ?? ''} onChange={e => setForm(f => ({ ...f, applicant_name: e.target.value }))} />
+                <input
+                  className="form-input"
+                  value={form.applicant_name ?? ''}
+                  onChange={e => { setForm(f => ({ ...f, applicant_name: e.target.value })); setFormErrors(fe => ({ ...fe, applicant_name: undefined })) }}
+                />
+                {formErrors.applicant_name && <span className="form-error">{formErrors.applicant_name}</span>}
               </div>
               <div className="form-group">
                 <label className="form-label">Date of birth</label>
@@ -184,7 +244,13 @@ export default function AdmissionsPage() {
             <div className="form-row">
               <div className="form-group">
                 <label className="form-label">Contact email *</label>
-                <input type="email" className="form-input" value={form.contact_email ?? ''} onChange={e => setForm(f => ({ ...f, contact_email: e.target.value }))} />
+                <input
+                  type="email"
+                  className="form-input"
+                  value={form.contact_email ?? ''}
+                  onChange={e => { setForm(f => ({ ...f, contact_email: e.target.value })); setFormErrors(fe => ({ ...fe, contact_email: undefined })) }}
+                />
+                {formErrors.contact_email && <span className="form-error">{formErrors.contact_email}</span>}
               </div>
               <div className="form-group">
                 <label className="form-label">Contact phone</label>

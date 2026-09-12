@@ -19,6 +19,8 @@ function computeGrade(marks: number, max: number): string {
   return 'F'
 }
 
+interface FormErrors { student_id?: string; marks?: string }
+
 export default function ExamsPage() {
   const { role, profile } = useUser()
   const supabase = createClient()
@@ -30,8 +32,17 @@ export default function ExamsPage() {
   const [showModal, setShowModal] = useState(false)
   const [editing, setEditing] = useState<Exam | null>(null)
   const [form, setForm] = useState<Partial<Exam>>({})
+  const [formErrors, setFormErrors] = useState<FormErrors>({})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // Grade card
+  const [gradeCardStudent, setGradeCardStudent] = useState<Student | null>(null)
+  const [showGradeCard, setShowGradeCard] = useState(false)
+
+  // Filters
+  const [filterSubject, setFilterSubject] = useState('')
+  const [filterType, setFilterType] = useState('')
 
   useEffect(() => {
     if (!role) return
@@ -69,6 +80,7 @@ export default function ExamsPage() {
   function openNew() {
     setEditing(null)
     setForm({ exam_type: 'midterm', max_marks: 100, exam_date: new Date().toISOString().slice(0, 10) })
+    setFormErrors({})
     setShowModal(true)
     setError(null)
   }
@@ -76,11 +88,23 @@ export default function ExamsPage() {
   function openEdit(e: Exam) {
     setEditing(e)
     setForm({ ...e })
+    setFormErrors({})
     setShowModal(true)
     setError(null)
   }
 
+  function validate(): boolean {
+    const errs: FormErrors = {}
+    if (!form.student_id) errs.student_id = 'Student is required.'
+    const marks = Number(form.marks_obtained ?? 0)
+    const max = Number(form.max_marks ?? 100)
+    if (marks < 0 || marks > max) errs.marks = `Marks must be between 0 and ${max}.`
+    setFormErrors(errs)
+    return Object.keys(errs).length === 0
+  }
+
   async function handleSave() {
+    if (!validate()) return
     setSaving(true)
     setError(null)
     const marks = Number(form.marks_obtained ?? 0)
@@ -105,13 +129,33 @@ export default function ExamsPage() {
     setSaving(false)
   }
 
-  async function handleDelete(id: string) {
-    if (!confirm('Delete this exam record?')) return
-    await supabase.from('exams').delete().eq('id', id)
+  async function handleDelete(r: Exam) {
+    const studentName = (r as any).students?.name ?? 'this student'
+    const subjectName = (r as any).subjects?.name ?? 'this subject'
+    if (!confirm(`Delete ${r.exam_type} record for ${studentName} in ${subjectName}?`)) return
+    await supabase.from('exams').delete().eq('id', r.id)
     loadData()
   }
 
+  function openGradeCard(studentId: string) {
+    const s = students.find(st => st.id === studentId)
+    setGradeCardStudent(s ?? null)
+    setShowGradeCard(true)
+  }
+
   const canWrite = role === 'faculty' || role === 'principal' || role === 'super_admin'
+
+  const filtered = records.filter(r => {
+    if (filterSubject && r.subject_id !== filterSubject) return false
+    if (filterType && r.exam_type !== filterType) return false
+    return true
+  })
+
+  // Grade card records (all records for selected student)
+  const gradeCardRecords = gradeCardStudent
+    ? records.filter(r => r.student_id === gradeCardStudent.id)
+    : []
+
   if (loading) return <div className="loading">Loading exams…</div>
 
   return (
@@ -124,9 +168,27 @@ export default function ExamsPage() {
         ) : undefined}
       />
 
+      {/* Filters */}
+      <div className="toolbar">
+        <div className="toolbar-left">
+          <select className="form-select" style={{ width: 180 }} value={filterSubject} onChange={e => setFilterSubject(e.target.value)}>
+            <option value="">All subjects</option>
+            {subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+          <select className="form-select" style={{ width: 150 }} value={filterType} onChange={e => setFilterType(e.target.value)}>
+            <option value="">All exam types</option>
+            {EXAM_TYPES.map(t => <option key={t} value={t} style={{ textTransform: 'capitalize' }}>{t}</option>)}
+          </select>
+          {(filterSubject || filterType) && (
+            <button className="btn btn-secondary btn-sm" onClick={() => { setFilterSubject(''); setFilterType('') }}>Clear</button>
+          )}
+        </div>
+        <div className="text-sm text-muted">{filtered.length} record{filtered.length !== 1 ? 's' : ''}</div>
+      </div>
+
       <div className="panel">
         <div className="table-wrapper">
-          {records.length === 0 ? (
+          {filtered.length === 0 ? (
             <div className="empty-state">No exam records found.</div>
           ) : (
             <table className="data-table">
@@ -144,11 +206,21 @@ export default function ExamsPage() {
                 </tr>
               </thead>
               <tbody>
-                {records.map(r => {
+                {filtered.map(r => {
                   const pct = Math.round((r.marks_obtained / r.max_marks) * 100)
                   return (
                     <tr key={r.id}>
-                      {role !== 'student' && <td style={{ fontWeight: 500 }}>{(r as any).students?.name ?? '—'}</td>}
+                      {role !== 'student' && (
+                        <td>
+                          <button
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', fontWeight: 500, color: 'var(--ink)', fontFamily: 'var(--font-body)', fontSize: 'var(--text-sm)', padding: 0, textAlign: 'left' }}
+                            onClick={() => openGradeCard(r.student_id)}
+                            title="View grade card"
+                          >
+                            {(r as any).students?.name ?? '—'}
+                          </button>
+                        </td>
+                      )}
                       <td className="text-sm">{(r as any).subjects?.name ?? '—'}</td>
                       <td className="text-sm" style={{ textTransform: 'capitalize' }}>{r.exam_type}</td>
                       <td className="text-sm text-muted">{r.exam_date ?? '—'}</td>
@@ -160,7 +232,7 @@ export default function ExamsPage() {
                         <td>
                           <div style={{ display: 'flex', gap: 8 }}>
                             <button className="btn btn-secondary btn-sm" onClick={() => openEdit(r)}>Edit</button>
-                            <button className="btn btn-danger btn-sm" onClick={() => handleDelete(r.id)}>Delete</button>
+                            <button className="btn btn-danger btn-sm" onClick={() => handleDelete(r)}>Delete</button>
                           </div>
                         </td>
                       )}
@@ -173,6 +245,7 @@ export default function ExamsPage() {
         </div>
       </div>
 
+      {/* Add / edit modal */}
       {showModal && (
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowModal(false) }}>
           <div className="modal">
@@ -184,10 +257,11 @@ export default function ExamsPage() {
             <div className="form-row">
               <div className="form-group">
                 <label className="form-label">Student *</label>
-                <select className="form-select" value={form.student_id ?? ''} onChange={e => setForm(f => ({ ...f, student_id: e.target.value }))}>
+                <select className="form-select" value={form.student_id ?? ''} onChange={e => { setForm(f => ({ ...f, student_id: e.target.value })); setFormErrors(fe => ({ ...fe, student_id: undefined })) }}>
                   <option value="">Select student</option>
                   {students.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
+                {formErrors.student_id && <span className="form-error">{formErrors.student_id}</span>}
               </div>
               <div className="form-group">
                 <label className="form-label">Subject</label>
@@ -212,16 +286,23 @@ export default function ExamsPage() {
             <div className="form-row">
               <div className="form-group">
                 <label className="form-label">Marks obtained *</label>
-                <input type="number" className="form-input" value={form.marks_obtained ?? ''} onChange={e => setForm(f => ({ ...f, marks_obtained: Number(e.target.value) }))} />
+                <input type="number" className="form-input" value={form.marks_obtained ?? ''} onChange={e => { setForm(f => ({ ...f, marks_obtained: Number(e.target.value) })); setFormErrors(fe => ({ ...fe, marks: undefined })) }} />
+                {formErrors.marks && <span className="form-error">{formErrors.marks}</span>}
               </div>
               <div className="form-group">
                 <label className="form-label">Max marks</label>
                 <input type="number" className="form-input" value={form.max_marks ?? 100} onChange={e => setForm(f => ({ ...f, max_marks: Number(e.target.value) }))} />
               </div>
             </div>
+            {form.marks_obtained !== undefined && form.max_marks !== undefined && (
+              <div className="text-sm text-muted" style={{ marginBottom: 16 }}>
+                Auto-grade: <strong>{computeGrade(Number(form.marks_obtained), Number(form.max_marks))}</strong>
+                {' '}({Math.round((Number(form.marks_obtained) / Number(form.max_marks)) * 100)}%)
+              </div>
+            )}
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Grade (auto-computed if blank)</label>
+                <label className="form-label">Grade override (leave blank to auto-compute)</label>
                 <input className="form-input" placeholder="e.g. A+" value={form.grade ?? ''} onChange={e => setForm(f => ({ ...f, grade: e.target.value }))} />
               </div>
             </div>
@@ -234,6 +315,59 @@ export default function ExamsPage() {
               <button id="exam-save" className="btn btn-primary" onClick={handleSave} disabled={saving}>
                 {saving ? 'Saving…' : 'Save'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Grade card modal */}
+      {showGradeCard && gradeCardStudent && (
+        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowGradeCard(false) }}>
+          <div className="modal" style={{ maxWidth: 640 }}>
+            <div className="modal-header">
+              <h2 className="modal-title">Grade card — {gradeCardStudent.name}</h2>
+              <button className="modal-close" onClick={() => setShowGradeCard(false)}>×</button>
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <button className="btn btn-secondary btn-sm" onClick={() => window.print()}>Print / save as PDF</button>
+            </div>
+            {gradeCardRecords.length === 0 ? (
+              <div className="empty-state">No exam records for this student.</div>
+            ) : (
+              <div className="table-wrapper">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Subject</th>
+                      <th>Exam type</th>
+                      <th>Date</th>
+                      <th className="num">Marks</th>
+                      <th className="num">Max</th>
+                      <th className="num">%</th>
+                      <th>Grade</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {gradeCardRecords.map(r => {
+                      const pct = Math.round((r.marks_obtained / r.max_marks) * 100)
+                      return (
+                        <tr key={r.id}>
+                          <td className="text-sm">{(r as any).subjects?.name ?? '—'}</td>
+                          <td className="text-sm" style={{ textTransform: 'capitalize' }}>{r.exam_type}</td>
+                          <td className="text-sm text-muted">{r.exam_date ?? '—'}</td>
+                          <td className="num">{r.marks_obtained}</td>
+                          <td className="num text-muted">{r.max_marks}</td>
+                          <td className="num">{pct}%</td>
+                          <td style={{ fontWeight: 600, color: r.grade === 'F' ? 'var(--bordeaux)' : 'var(--sage)' }}>{r.grade ?? computeGrade(r.marks_obtained, r.max_marks)}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <div className="modal-footer">
+              <button className="btn btn-primary" onClick={() => setShowGradeCard(false)}>Close</button>
             </div>
           </div>
         </div>

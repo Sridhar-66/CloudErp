@@ -12,9 +12,16 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({})
 
   async function handleLogin(e: FormEvent) {
     e.preventDefault()
+    // Client-side validation before hitting Supabase
+    const errs: { email?: string; password?: string } = {}
+    if (!email.trim()) errs.email = 'Email is required.'
+    if (!password) errs.password = 'Password is required.'
+    if (Object.keys(errs).length > 0) { setFieldErrors(errs); return }
+    setFieldErrors({})
     setLoading(true)
     setError(null)
 
@@ -58,11 +65,11 @@ export default function LoginPage() {
               type="email"
               className="form-input"
               value={email}
-              onChange={e => setEmail(e.target.value)}
+              onChange={e => { setEmail(e.target.value); setFieldErrors(fe => ({ ...fe, email: undefined })) }}
               placeholder="you@college.edu"
-              required
               autoComplete="email"
             />
+            {fieldErrors.email && <span className="form-error">{fieldErrors.email}</span>}
           </div>
 
           <div className="form-group">
@@ -72,11 +79,11 @@ export default function LoginPage() {
               type="password"
               className="form-input"
               value={password}
-              onChange={e => setPassword(e.target.value)}
+              onChange={e => { setPassword(e.target.value); setFieldErrors(fe => ({ ...fe, password: undefined })) }}
               placeholder="••••••••"
-              required
               autoComplete="current-password"
             />
+            {fieldErrors.password && <span className="form-error">{fieldErrors.password}</span>}
           </div>
 
           <button
@@ -91,7 +98,8 @@ export default function LoginPage() {
         </form>
 
         <p style={{ marginTop: 24, fontSize: 'var(--text-xs)', color: 'var(--ink-muted)', textAlign: 'center' }}>
-          Accounts are provisioned by your IT administrator.
+          Accounts are provisioned by your IT administrator.<br />
+          Forgot your password? Contact the IT Administrator to reset it.
         </p>
       </div>
     </div>

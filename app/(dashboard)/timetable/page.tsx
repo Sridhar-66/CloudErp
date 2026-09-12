@@ -8,6 +8,8 @@ import type { Timetable, Department, Section, Subject, Faculty } from '@/lib/typ
 
 const DAYS: Timetable['day_of_week'][] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 
+interface FormErrors { day_of_week?: string; period_number?: string; start_time?: string; end_time?: string }
+
 export default function TimetablePage() {
   const { role, profile } = useUser()
   const supabase = createClient()
@@ -21,9 +23,12 @@ export default function TimetablePage() {
   const [showModal, setShowModal] = useState(false)
   const [editing, setEditing] = useState<Timetable | null>(null)
   const [form, setForm] = useState<Partial<Timetable>>({})
+  const [formErrors, setFormErrors] = useState<FormErrors>({})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [filterDay, setFilterDay] = useState<string>('all')
+  const [filterSection, setFilterSection] = useState<string>('all')
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list')
 
   useEffect(() => { loadData() }, [role])
 
@@ -62,6 +67,7 @@ export default function TimetablePage() {
   function openNew() {
     setEditing(null)
     setForm({ day_of_week: 'monday', period_number: 1, start_time: '09:00', end_time: '10:00' })
+    setFormErrors({})
     setShowModal(true)
     setError(null)
   }
@@ -69,11 +75,23 @@ export default function TimetablePage() {
   function openEdit(s: Timetable) {
     setEditing(s)
     setForm({ ...s })
+    setFormErrors({})
     setShowModal(true)
     setError(null)
   }
 
+  function validate(): boolean {
+    const errs: FormErrors = {}
+    if (!form.day_of_week) errs.day_of_week = 'Day is required.'
+    if (!form.period_number || form.period_number < 1) errs.period_number = 'Period number must be ≥ 1.'
+    if (!form.start_time) errs.start_time = 'Start time is required.'
+    if (!form.end_time) errs.end_time = 'End time is required.'
+    setFormErrors(errs)
+    return Object.keys(errs).length === 0
+  }
+
   async function handleSave() {
+    if (!validate()) return
     setSaving(true)
     setError(null)
     const payload = {
@@ -96,14 +114,33 @@ export default function TimetablePage() {
     setSaving(false)
   }
 
-  async function handleDelete(id: string) {
-    if (!confirm('Delete this timetable slot?')) return
-    await supabase.from('timetable').delete().eq('id', id)
+  async function handleDelete(s: Timetable) {
+    const subjectName = (s as any).subjects?.name ?? 'this slot'
+    const day = s.day_of_week.charAt(0).toUpperCase() + s.day_of_week.slice(1)
+    if (!confirm(`Delete ${day} period ${s.period_number} (${subjectName})?`)) return
+    await supabase.from('timetable').delete().eq('id', s.id)
     loadData()
   }
 
   const canWrite = role === 'principal' || role === 'super_admin'
-  const filtered = filterDay === 'all' ? slots : slots.filter(s => s.day_of_week === filterDay)
+
+  const filtered = slots.filter(s => {
+    if (filterDay !== 'all' && s.day_of_week !== filterDay) return false
+    if (filterSection !== 'all' && s.section_id !== filterSection) return false
+    return true
+  })
+
+  // For grid view: build a map of day → period → slot
+  const periodsSet = new Set(slots.map(s => s.period_number))
+  const periods = Array.from(periodsSet).sort((a, b) => a - b)
+  const gridData: Record<string, Record<number, Timetable | undefined>> = {}
+  DAYS.forEach(d => {
+    gridData[d] = {}
+    periods.forEach(p => {
+      gridData[d][p] = filtered.find(s => s.day_of_week === d && s.period_number === p)
+    })
+  })
+
   if (loading) return <div className="loading">Loading timetable…</div>
 
   return (
@@ -118,57 +155,123 @@ export default function TimetablePage() {
 
       <div className="toolbar">
         <div className="toolbar-left">
-          <label className="form-label" style={{ margin: 0 }}>Day:</label>
           <select className="form-select" style={{ width: 160 }} value={filterDay} onChange={e => setFilterDay(e.target.value)}>
             <option value="all">All days</option>
             {DAYS.map(d => <option key={d} value={d} style={{ textTransform: 'capitalize' }}>{d}</option>)}
           </select>
+          <select className="form-select" style={{ width: 180 }} value={filterSection} onChange={e => setFilterSection(e.target.value)}>
+            <option value="all">All sections</option>
+            {sections.map(s => <option key={s.id} value={s.id}>{s.name} ({s.academic_year})</option>)}
+          </select>
+        </div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <div className="text-sm text-muted">{filtered.length} slot{filtered.length !== 1 ? 's' : ''}</div>
+          <div style={{ display: 'flex', border: '1px solid var(--line)', borderRadius: 'var(--radius)', overflow: 'hidden' }}>
+            {(['list', 'grid'] as const).map(v => (
+              <button
+                key={v}
+                style={{
+                  padding: '4px 12px',
+                  background: viewMode === v ? 'var(--brass)' : 'var(--paper)',
+                  color: viewMode === v ? 'var(--paper)' : 'var(--ink-muted)',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: 'var(--text-xs)',
+                  fontFamily: 'var(--font-body)',
+                }}
+                onClick={() => setViewMode(v)}
+              >
+                {v === 'list' ? '≡ List' : '⊞ Grid'}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      <div className="panel">
-        <div className="table-wrapper">
-          {filtered.length === 0 ? (
-            <div className="empty-state">No timetable entries found.</div>
-          ) : (
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Day</th>
-                  <th className="num">Period</th>
-                  <th>Time</th>
-                  <th>Subject</th>
-                  <th>Faculty</th>
-                  <th>Room</th>
-                  <th>Section</th>
-                  {canWrite && <th>Actions</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map(s => (
-                  <tr key={s.id}>
-                    <td className="text-sm" style={{ textTransform: 'capitalize' }}>{s.day_of_week}</td>
-                    <td className="num text-sm">{s.period_number}</td>
-                    <td className="text-sm text-muted">{s.start_time} – {s.end_time}</td>
-                    <td style={{ fontWeight: 500 }}>{(s as any).subjects?.name ?? '—'}</td>
-                    <td className="text-sm">{(s as any).faculty?.name ?? '—'}</td>
-                    <td className="text-sm text-muted">{s.room ?? '—'}</td>
-                    <td className="text-sm">{(s as any).sections?.name ?? '—'}</td>
-                    {canWrite && (
-                      <td>
-                        <div style={{ display: 'flex', gap: 8 }}>
-                          <button className="btn btn-secondary btn-sm" onClick={() => openEdit(s)}>Edit</button>
-                          <button className="btn btn-danger btn-sm" onClick={() => handleDelete(s.id)}>Delete</button>
-                        </div>
-                      </td>
-                    )}
-                  </tr>
+      {/* Grid view */}
+      {viewMode === 'grid' && periods.length > 0 && (
+        <div className="panel" style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-xs)' }}>
+            <thead>
+              <tr>
+                <th style={{ padding: '8px 12px', textAlign: 'left', borderBottom: '1px solid var(--line)', color: 'var(--ink-muted)', fontWeight: 500 }}>Period</th>
+                {DAYS.map(d => (
+                  <th key={d} style={{ padding: '8px 12px', textAlign: 'left', borderBottom: '1px solid var(--line)', color: 'var(--ink-muted)', fontWeight: 500, textTransform: 'capitalize' }}>{d}</th>
                 ))}
-              </tbody>
-            </table>
-          )}
+              </tr>
+            </thead>
+            <tbody>
+              {periods.map(p => (
+                <tr key={p}>
+                  <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--line)', fontWeight: 600, color: 'var(--ink-muted)' }}>P{p}</td>
+                  {DAYS.filter(d => filterDay === 'all' || d === filterDay).map(d => {
+                    const slot = gridData[d]?.[p]
+                    return (
+                      <td key={d} style={{ padding: '8px 12px', borderBottom: '1px solid var(--line)', verticalAlign: 'top', minWidth: 120 }}>
+                        {slot ? (
+                          <div>
+                            <div style={{ fontWeight: 500, color: 'var(--ink)' }}>{(slot as any).subjects?.name ?? '—'}</div>
+                            <div style={{ color: 'var(--ink-muted)', marginTop: 2 }}>{(slot as any).faculty?.name ?? ''}</div>
+                            <div style={{ color: 'var(--ink-muted)', marginTop: 2 }}>{slot.start_time} – {slot.end_time}</div>
+                            {slot.room && <div style={{ color: 'var(--brass)', marginTop: 2 }}>{slot.room}</div>}
+                          </div>
+                        ) : <span style={{ color: 'var(--ink-muted)' }}>—</span>}
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </div>
+      )}
+
+      {/* List view */}
+      {viewMode === 'list' && (
+        <div className="panel">
+          <div className="table-wrapper">
+            {filtered.length === 0 ? (
+              <div className="empty-state">No timetable entries found.</div>
+            ) : (
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Day</th>
+                    <th className="num">Period</th>
+                    <th>Time</th>
+                    <th>Subject</th>
+                    <th>Faculty</th>
+                    <th>Room</th>
+                    <th>Section</th>
+                    {canWrite && <th>Actions</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map(s => (
+                    <tr key={s.id}>
+                      <td className="text-sm" style={{ textTransform: 'capitalize' }}>{s.day_of_week}</td>
+                      <td className="num text-sm">{s.period_number}</td>
+                      <td className="text-sm text-muted">{s.start_time} – {s.end_time}</td>
+                      <td style={{ fontWeight: 500 }}>{(s as any).subjects?.name ?? '—'}</td>
+                      <td className="text-sm">{(s as any).faculty?.name ?? '—'}</td>
+                      <td className="text-sm text-muted">{s.room ?? '—'}</td>
+                      <td className="text-sm">{(s as any).sections?.name ?? '—'}</td>
+                      {canWrite && (
+                        <td>
+                          <div style={{ display: 'flex', gap: 8 }}>
+                            <button className="btn btn-secondary btn-sm" onClick={() => openEdit(s)}>Edit</button>
+                            <button className="btn btn-danger btn-sm" onClick={() => handleDelete(s)}>Delete</button>
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      )}
 
       {showModal && (
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowModal(false) }}>
@@ -181,23 +284,27 @@ export default function TimetablePage() {
             <div className="form-row">
               <div className="form-group">
                 <label className="form-label">Day *</label>
-                <select className="form-select" value={form.day_of_week ?? 'monday'} onChange={e => setForm(f => ({ ...f, day_of_week: e.target.value as Timetable['day_of_week'] }))}>
+                <select className="form-select" value={form.day_of_week ?? 'monday'} onChange={e => { setForm(f => ({ ...f, day_of_week: e.target.value as Timetable['day_of_week'] })); setFormErrors(fe => ({ ...fe, day_of_week: undefined })) }}>
                   {DAYS.map(d => <option key={d} value={d} style={{ textTransform: 'capitalize' }}>{d}</option>)}
                 </select>
+                {formErrors.day_of_week && <span className="form-error">{formErrors.day_of_week}</span>}
               </div>
               <div className="form-group">
                 <label className="form-label">Period number *</label>
-                <input type="number" min={1} className="form-input" value={form.period_number ?? 1} onChange={e => setForm(f => ({ ...f, period_number: Number(e.target.value) }))} />
+                <input type="number" min={1} className="form-input" value={form.period_number ?? 1} onChange={e => { setForm(f => ({ ...f, period_number: Number(e.target.value) })); setFormErrors(fe => ({ ...fe, period_number: undefined })) }} />
+                {formErrors.period_number && <span className="form-error">{formErrors.period_number}</span>}
               </div>
             </div>
             <div className="form-row">
               <div className="form-group">
                 <label className="form-label">Start time *</label>
-                <input type="time" className="form-input" value={form.start_time ?? ''} onChange={e => setForm(f => ({ ...f, start_time: e.target.value }))} />
+                <input type="time" className="form-input" value={form.start_time ?? ''} onChange={e => { setForm(f => ({ ...f, start_time: e.target.value })); setFormErrors(fe => ({ ...fe, start_time: undefined })) }} />
+                {formErrors.start_time && <span className="form-error">{formErrors.start_time}</span>}
               </div>
               <div className="form-group">
                 <label className="form-label">End time *</label>
-                <input type="time" className="form-input" value={form.end_time ?? ''} onChange={e => setForm(f => ({ ...f, end_time: e.target.value }))} />
+                <input type="time" className="form-input" value={form.end_time ?? ''} onChange={e => { setForm(f => ({ ...f, end_time: e.target.value })); setFormErrors(fe => ({ ...fe, end_time: undefined })) }} />
+                {formErrors.end_time && <span className="form-error">{formErrors.end_time}</span>}
               </div>
             </div>
             <div className="form-row">
@@ -231,9 +338,7 @@ export default function TimetablePage() {
             </div>
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowModal(false)}>Cancel</button>
-              <button id="timetable-save" className="btn btn-primary" onClick={handleSave} disabled={saving}>
-                {saving ? 'Saving…' : 'Save'}
-              </button>
+              <button id="timetable-save" className="btn btn-primary" onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
             </div>
           </div>
         </div>
