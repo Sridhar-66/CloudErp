@@ -136,13 +136,19 @@ export default function LibraryPage() {
 
   const canManage = role === 'principal' || role === 'super_admin'
   const canIssue = role === 'student' || role === 'faculty' || canManage
-  if (loading) return <div className="loading">Loading library…</div>
+  if (loading) {
+    return (
+      <div className="loading">
+        <div className="loading-spinner" />
+        <span>Loading library catalog…</span>
+      </div>
+    )
+  }
 
   const filteredBooks = books.filter(b =>
     !bookSearch || b.title.toLowerCase().includes(bookSearch.toLowerCase()) || b.author.toLowerCase().includes(bookSearch.toLowerCase())
   )
 
-  // Overdue detection
   const issuesWithOverdue = issues.map(i => ({
     ...i,
     isOverdue: !i.return_date && i.due_date < today,
@@ -151,18 +157,20 @@ export default function LibraryPage() {
   return (
     <>
       <PageHeader
-        title="Library"
-        subtitle="Book catalog and issue/return records"
+        title="Library & Resources"
+        subtitle="Manage repository catalog, textbook circulation, and borrow/return cycles"
+        icon="📚"
+        accent="violet"
         action={
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 10 }}>
             {canIssue && (
               <button id="library-request" className="btn btn-secondary" onClick={openIssueModal}>
-                {canManage ? 'Issue book' : 'Request book'}
+                {canManage ? 'Issue Book' : 'Request Book Borrow'}
               </button>
             )}
             {canManage && (
               <button id="library-new-book" className="btn btn-primary" onClick={() => { setEditingBook(null); setBookForm({ total_copies: 1, available_copies: 1 }); setBookFormErrors({}); setShowModal(true); setError(null) }}>
-                Add book
+                <span>+</span> Add Book
               </button>
             )}
           </div>
@@ -170,15 +178,14 @@ export default function LibraryPage() {
       />
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 0, marginBottom: 20, borderBottom: '1px solid var(--line)' }}>
+      <div className="tabs-container">
         {(['catalog', 'issues'] as const).map(t => (
           <button
             key={t}
-            className="btn btn-secondary btn-sm"
-            style={{ borderRadius: 0, borderBottom: tab === t ? '2px solid var(--brass)' : '2px solid transparent', borderLeft: 'none', borderRight: 'none', borderTop: 'none', color: tab === t ? 'var(--ink)' : 'var(--ink-muted)' }}
+            className={`tab-btn${tab === t ? ' active' : ''}`}
             onClick={() => setTab(t)}
           >
-            {t === 'catalog' ? 'Book catalog' : 'Issue / return records'}
+            {t === 'catalog' ? 'Book Repository' : 'Circulation & Returns'}
           </button>
         ))}
       </div>
@@ -188,43 +195,56 @@ export default function LibraryPage() {
         <>
           <div className="toolbar">
             <div className="toolbar-left">
-              <input
-                className="form-input"
-                style={{ width: 260, padding: '6px 0' }}
-                placeholder="Search title or author…"
-                value={bookSearch}
-                onChange={e => setBookSearch(e.target.value)}
-              />
+              <div className="search-input-wrapper">
+                <span className="search-icon">🔍</span>
+                <input
+                  className="form-input"
+                  placeholder="Search title, author, or keywords…"
+                  value={bookSearch}
+                  onChange={e => setBookSearch(e.target.value)}
+                />
+              </div>
             </div>
-            <div className="text-sm text-muted">{filteredBooks.length} book{filteredBooks.length !== 1 ? 's' : ''}</div>
+            <div className="text-sm text-muted font-semibold">{filteredBooks.length} volume{filteredBooks.length !== 1 ? 's' : ''}</div>
           </div>
           <div className="panel">
             <div className="table-wrapper">
-              {filteredBooks.length === 0 ? <div className="empty-state">{bookSearch ? 'No books match your search.' : 'No books in catalog.'}</div> : (
+              {filteredBooks.length === 0 ? (
+                <div className="empty-state">
+                  <div className="empty-state-icon">📚</div>
+                  <div className="empty-state-title">{bookSearch ? 'No volumes match your search' : 'No books in repository'}</div>
+                </div>
+              ) : (
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Title</th>
+                      <th>Title & Book Details</th>
                       <th>Author</th>
                       <th>ISBN</th>
                       <th>Category</th>
-                      <th className="num">Total</th>
+                      <th className="num">Total Copies</th>
                       <th className="num">Available</th>
-                      {canManage && <th>Actions</th>}
+                      {canManage && <th style={{ textAlign: 'right' }}>Actions</th>}
                     </tr>
                   </thead>
                   <tbody>
                     {filteredBooks.map(b => (
                       <tr key={b.id}>
-                        <td style={{ fontWeight: 500 }}>{b.title}</td>
+                        <td>
+                          <div style={{ fontWeight: 600, color: 'var(--slate-900)' }}>{b.title}</div>
+                        </td>
                         <td className="text-sm">{b.author}</td>
-                        <td className="text-sm text-muted">{b.isbn ?? '—'}</td>
-                        <td className="text-sm">{b.category ?? '—'}</td>
-                        <td className="num">{b.total_copies}</td>
-                        <td className="num" style={{ color: b.available_copies === 0 ? 'var(--bordeaux)' : 'var(--sage)' }}>{b.available_copies}</td>
+                        <td className="text-sm text-muted tabular-nums">{b.isbn ?? '—'}</td>
+                        <td className="text-sm">
+                          {b.category ? <span className="badge badge-neutral">{b.category}</span> : '—'}
+                        </td>
+                        <td className="num tabular-nums">{b.total_copies}</td>
+                        <td className="num tabular-nums" style={{ color: b.available_copies === 0 ? 'var(--danger-text)' : 'var(--success-text)', fontWeight: 700 }}>
+                          {b.available_copies}
+                        </td>
                         {canManage && (
-                          <td>
-                            <div style={{ display: 'flex', gap: 8 }}>
+                          <td style={{ textAlign: 'right' }}>
+                            <div style={{ display: 'inline-flex', gap: 6 }}>
                               <button className="btn btn-secondary btn-sm" onClick={() => { setEditingBook(b); setBookForm({ ...b }); setBookFormErrors({}); setShowModal(true); setError(null) }}>Edit</button>
                               <button className="btn btn-danger btn-sm" onClick={() => handleDeleteBook(b)}>Delete</button>
                             </div>
@@ -244,34 +264,43 @@ export default function LibraryPage() {
       {tab === 'issues' && (
         <div className="panel">
           <div className="table-wrapper">
-            {issuesWithOverdue.length === 0 ? <div className="empty-state">No issue records found.</div> : (
+            {issuesWithOverdue.length === 0 ? (
+              <div className="empty-state">
+                <div className="empty-state-icon">📖</div>
+                <div className="empty-state-title">No circulation records found</div>
+              </div>
+            ) : (
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Book</th>
-                    <th>Issue date</th>
-                    <th>Due date</th>
-                    <th>Return date</th>
+                    <th>Book Title</th>
+                    <th>Issue Date</th>
+                    <th>Due Date</th>
+                    <th>Return Date</th>
                     <th>Status</th>
-                    {canManage && <th>Actions</th>}
+                    {canManage && <th style={{ textAlign: 'right' }}>Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {issuesWithOverdue.map(i => (
                     <tr key={i.id}>
-                      <td style={{ fontWeight: 500 }}>{(i as any).books?.title ?? '—'}</td>
-                      <td className="text-sm">{i.issue_date}</td>
-                      <td className="text-sm" style={{ color: i.isOverdue ? 'var(--bordeaux)' : 'inherit' }}>{i.due_date}</td>
-                      <td className="text-sm text-muted">{i.return_date ?? '—'}</td>
+                      <td style={{ fontWeight: 600, color: 'var(--slate-900)' }}>{(i as any).books?.title ?? '—'}</td>
+                      <td className="text-sm text-muted tabular-nums">{i.issue_date}</td>
+                      <td className="text-sm tabular-nums" style={{ color: i.isOverdue ? 'var(--danger-text)' : 'inherit', fontWeight: i.isOverdue ? 700 : 400 }}>
+                        {i.due_date}
+                      </td>
+                      <td className="text-sm text-muted tabular-nums">{i.return_date ?? '—'}</td>
                       <td>
-                        <span className={`status ${i.isOverdue ? 'status-red' : i.status === 'available' ? 'status-green' : 'status-brass'}`}>
+                        <span className={`badge ${i.isOverdue ? 'badge-danger' : i.status === 'available' ? 'badge-success' : 'badge-warning'}`}>
                           {i.isOverdue ? 'Overdue' : i.status}
                         </span>
                       </td>
                       {canManage && (
-                        <td>
+                        <td style={{ textAlign: 'right' }}>
                           {!i.return_date && (
-                            <button className="btn btn-secondary btn-sm" onClick={() => handleReturn(i)}>Mark returned</button>
+                            <button className="btn btn-secondary btn-sm" onClick={() => handleReturn(i)}>
+                              ✓ Mark Returned
+                            </button>
                           )}
                         </td>
                       )}
@@ -289,31 +318,36 @@ export default function LibraryPage() {
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowModal(false) }}>
           <div className="modal">
             <div className="modal-header">
-              <h2 className="modal-title">{editingBook ? 'Edit book' : 'Add book'}</h2>
-              <button className="modal-close" onClick={() => setShowModal(false)}>×</button>
+              <div>
+                <h2 className="modal-title">{editingBook ? 'Edit Book Record' : 'Register New Volume'}</h2>
+                <p className="card-subtitle">Book metadata and inventory tracking</p>
+              </div>
+              <button className="modal-close" onClick={() => setShowModal(false)}>✕</button>
             </div>
             {error && <div className="auth-error">{error}</div>}
             <div className="form-group">
-              <label className="form-label">Title *</label>
-              <input className="form-input" value={bookForm.title ?? ''} onChange={e => { setBookForm(f => ({ ...f, title: e.target.value })); setBookFormErrors(fe => ({ ...fe, title: undefined })) }} />
+              <label className="form-label">Book Title <span className="req">*</span></label>
+              <input className="form-input" placeholder="e.g. Introduction to Algorithms" value={bookForm.title ?? ''} onChange={e => { setBookForm(f => ({ ...f, title: e.target.value })); setBookFormErrors(fe => ({ ...fe, title: undefined })) }} />
               {bookFormErrors.title && <span className="form-error">{bookFormErrors.title}</span>}
             </div>
             <div className="form-group">
-              <label className="form-label">Author *</label>
-              <input className="form-input" value={bookForm.author ?? ''} onChange={e => { setBookForm(f => ({ ...f, author: e.target.value })); setBookFormErrors(fe => ({ ...fe, author: undefined })) }} />
+              <label className="form-label">Author(s) <span className="req">*</span></label>
+              <input className="form-input" placeholder="e.g. Cormen, Leiserson, Rivest, Stein" value={bookForm.author ?? ''} onChange={e => { setBookForm(f => ({ ...f, author: e.target.value })); setBookFormErrors(fe => ({ ...fe, author: undefined })) }} />
               {bookFormErrors.author && <span className="form-error">{bookFormErrors.author}</span>}
             </div>
             <div className="form-row">
-              <div className="form-group"><label className="form-label">ISBN</label><input className="form-input" value={bookForm.isbn ?? ''} onChange={e => setBookForm(f => ({ ...f, isbn: e.target.value }))} /></div>
-              <div className="form-group"><label className="form-label">Category</label><input className="form-input" value={bookForm.category ?? ''} onChange={e => setBookForm(f => ({ ...f, category: e.target.value }))} /></div>
+              <div className="form-group"><label className="form-label">ISBN Identifier</label><input className="form-input" placeholder="978-0262033848" value={bookForm.isbn ?? ''} onChange={e => setBookForm(f => ({ ...f, isbn: e.target.value }))} /></div>
+              <div className="form-group"><label className="form-label">Subject Category</label><input className="form-input" placeholder="Computer Science, Physics..." value={bookForm.category ?? ''} onChange={e => setBookForm(f => ({ ...f, category: e.target.value }))} /></div>
             </div>
             <div className="form-row">
-              <div className="form-group"><label className="form-label">Total copies</label><input type="number" className="form-input" value={bookForm.total_copies ?? 1} onChange={e => setBookForm(f => ({ ...f, total_copies: Number(e.target.value) }))} /></div>
-              <div className="form-group"><label className="form-label">Available copies</label><input type="number" className="form-input" value={bookForm.available_copies ?? 1} onChange={e => setBookForm(f => ({ ...f, available_copies: Number(e.target.value) }))} /></div>
+              <div className="form-group"><label className="form-label">Total Copies</label><input type="number" className="form-input" value={bookForm.total_copies ?? 1} onChange={e => setBookForm(f => ({ ...f, total_copies: Number(e.target.value) }))} /></div>
+              <div className="form-group"><label className="form-label">Available Copies</label><input type="number" className="form-input" value={bookForm.available_copies ?? 1} onChange={e => setBookForm(f => ({ ...f, available_copies: Number(e.target.value) }))} /></div>
             </div>
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowModal(false)}>Cancel</button>
-              <button id="library-save" className="btn btn-primary" onClick={handleSaveBook} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+              <button id="library-save" className="btn btn-primary" onClick={handleSaveBook} disabled={saving}>
+                {saving ? 'Saving…' : 'Save Book'}
+              </button>
             </div>
           </div>
         </div>
@@ -324,12 +358,15 @@ export default function LibraryPage() {
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowIssueModal(false) }}>
           <div className="modal">
             <div className="modal-header">
-              <h2 className="modal-title">{canManage ? 'Issue book' : 'Request a book'}</h2>
-              <button className="modal-close" onClick={() => setShowIssueModal(false)}>×</button>
+              <div>
+                <h2 className="modal-title">{canManage ? 'Issue Book to Borrower' : 'Request Book Issue'}</h2>
+                <p className="card-subtitle">Select available volume from repository</p>
+              </div>
+              <button className="modal-close" onClick={() => setShowIssueModal(false)}>✕</button>
             </div>
             {error && <div className="auth-error">{error}</div>}
             <div className="form-group">
-              <label className="form-label">Book *</label>
+              <label className="form-label">Book Volume <span className="req">*</span></label>
               <select className="form-select" value={issueForm.book_id} onChange={e => setIssueForm(f => ({ ...f, book_id: e.target.value }))}>
                 <option value="">Select book</option>
                 {books.filter(b => b.available_copies > 0).map(b => <option key={b.id} value={b.id}>{b.title} — {b.author} ({b.available_copies} available)</option>)}
@@ -338,14 +375,14 @@ export default function LibraryPage() {
             {canManage && (
               <>
                 <div className="form-group">
-                  <label className="form-label">Borrower type</label>
+                  <label className="form-label">Borrower Role</label>
                   <select className="form-select" value={issueForm.borrower_type} onChange={e => setIssueForm(f => ({ ...f, borrower_type: e.target.value as 'student' | 'faculty', borrower_id: '' }))}>
                     <option value="student">Student</option>
-                    <option value="faculty">Faculty</option>
+                    <option value="faculty">Faculty Member</option>
                   </select>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Borrower *</label>
+                  <label className="form-label">Borrower Name <span className="req">*</span></label>
                   <select className="form-select" value={issueForm.borrower_id} onChange={e => setIssueForm(f => ({ ...f, borrower_id: e.target.value }))}>
                     <option value="">Select {issueForm.borrower_type}</option>
                     {(issueForm.borrower_type === 'student' ? students : facultyList).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -353,10 +390,12 @@ export default function LibraryPage() {
                 </div>
               </>
             )}
-            <p className="text-xs text-muted" style={{ marginTop: 4 }}>Due date: 14 days from today ({new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)})</p>
+            <p className="text-xs text-muted" style={{ marginTop: 4 }}>Standard lending window: 14 days ({new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)})</p>
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowIssueModal(false)}>Cancel</button>
-              <button id="library-issue-save" className="btn btn-primary" onClick={handleIssue} disabled={saving}>{saving ? 'Issuing…' : canManage ? 'Issue' : 'Request'}</button>
+              <button id="library-issue-save" className="btn btn-primary" onClick={handleIssue} disabled={saving}>
+                {saving ? 'Issuing…' : canManage ? 'Issue Book' : 'Submit Borrow Request'}
+              </button>
             </div>
           </div>
         </div>

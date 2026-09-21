@@ -31,11 +31,11 @@ const ROLE_LABELS: Record<Role, string> = {
   student: 'Student',
 }
 
-const ROLE_CLASS: Record<Role, string> = {
-  super_admin: 'status-red',
-  principal: 'status-green',
-  faculty: 'status-brass',
-  student: 'status-muted',
+const ROLE_BADGE: Record<Role, string> = {
+  super_admin: 'badge-danger',
+  principal: 'badge-success',
+  faculty: 'badge-info',
+  student: 'badge-neutral',
 }
 
 const CREATABLE_ROLES: Record<string, Role[]> = {
@@ -155,67 +155,86 @@ export default function UsersPage() {
   if (role && role !== 'super_admin' && role !== 'principal') {
     return (
       <>
-        <PageHeader title="Users" subtitle="Access restricted" />
-        <div className="panel"><div className="empty-state">This section is only accessible to the IT Administrator or Principal.</div></div>
+        <PageHeader title="Users" subtitle="Access restricted" icon="🔒" accent="slate" />
+        <div className="panel"><div className="empty-state">This administrative section is only accessible to the IT Administrator or Principal.</div></div>
       </>
     )
   }
 
-  if (loading) return <div className="loading">Loading users…</div>
+  if (loading) {
+    return (
+      <div className="loading">
+        <div className="loading-spinner" />
+        <span>Loading system user accounts…</span>
+      </div>
+    )
+  }
 
   const creatableRoles: Role[] = CREATABLE_ROLES[role as string] ?? []
 
   return (
     <>
       <PageHeader
-        title="User Management"
-        subtitle={role === 'super_admin' ? 'Create and manage accounts — Principal, Faculty, and Students' : 'Create and manage Faculty and Student accounts'}
+        title="User Accounts & Access"
+        subtitle={role === 'super_admin' ? 'Manage institutional user provisioning, role assignments, and authentication accounts' : 'Manage student and faculty authentication accounts'}
+        icon="👥"
+        accent="slate"
         action={
-          <button id="user-new" className="btn btn-primary" onClick={openCreate}>Create account</button>
+          <button id="user-new" className="btn btn-primary" onClick={openCreate}>
+            <span>+</span> Provision New User
+          </button>
         }
       />
 
       <div className="panel">
         <div className="table-wrapper">
           {users.length === 0 ? (
-            <div className="empty-state">No user accounts found. Create the first account above.</div>
+            <div className="empty-state">
+              <div className="empty-state-icon">👥</div>
+              <div className="empty-state-title">No user accounts found</div>
+              <div className="empty-state-desc">Provision your first user account using the button above.</div>
+            </div>
           ) : (
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Email</th>
-                  <th>Role</th>
-                  <th>Status</th>
-                  <th>Created</th>
-                  <th>Entity link</th>
-                  <th>Actions</th>
+                  <th>User Identity & Email</th>
+                  <th>System Role</th>
+                  <th>Account Status</th>
+                  <th>Created Date</th>
+                  <th>Linked Identity</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {users.map(u => (
-                  <tr key={u.id} style={{ opacity: u.is_active === false ? 0.5 : 1 }}>
+                  <tr key={u.id} style={{ opacity: u.is_active === false ? 0.55 : 1 }}>
                     <td>
-                      <div style={{ fontWeight: 500 }}>{u.email ?? <span className="text-muted text-xs">—</span>}</div>
-                      <div className="text-xs text-muted" style={{ fontFamily: 'monospace' }}>{u.id.slice(0, 12)}…</div>
+                      <div style={{ fontWeight: 600, color: 'var(--slate-900)' }}>{u.email ?? <span className="text-muted text-xs">—</span>}</div>
+                      <div className="text-xs text-muted tabular-nums" style={{ fontFamily: 'monospace' }}>UUID: {u.id.slice(0, 12)}…</div>
                     </td>
-                    <td><span className={`status ${ROLE_CLASS[u.role]}`}>{ROLE_LABELS[u.role]}</span></td>
                     <td>
-                      <span className={`status ${u.is_active === false ? 'status-red' : 'status-green'}`}>
-                        {u.is_active === false ? 'Inactive' : 'Active'}
+                      <span className={`badge ${ROLE_BADGE[u.role] || 'badge-neutral'}`}>
+                        {ROLE_LABELS[u.role] || u.role}
                       </span>
                     </td>
-                    <td className="text-sm text-muted">{u.created_at?.slice(0, 10)}</td>
-                    <td className="text-xs text-muted">
-                      {u.student_id ? `Student: ${u.student_id.slice(0, 8)}…` : u.faculty_id ? `Faculty: ${u.faculty_id.slice(0, 8)}…` : '—'}
-                    </td>
                     <td>
-                      <div style={{ display: 'flex', gap: 8 }}>
+                      <span className={`badge ${u.is_active === false ? 'badge-danger' : 'badge-success'}`}>
+                        {u.is_active === false ? 'Suspended / Inactive' : 'Active'}
+                      </span>
+                    </td>
+                    <td className="text-sm text-muted tabular-nums">{u.created_at?.slice(0, 10)}</td>
+                    <td className="text-xs text-muted">
+                      {u.student_id ? `Student Record: ${u.student_id.slice(0, 8)}…` : u.faculty_id ? `Faculty Record: ${u.faculty_id.slice(0, 8)}…` : '—'}
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      <div style={{ display: 'inline-flex', gap: 6 }}>
                         {role === 'super_admin' && (
                           <button
                             className="btn btn-secondary btn-sm"
                             onClick={() => { setEditingUser(u); setNewRole(u.role); setShowEditRole(true) }}
                           >
-                            Edit role
+                            Edit Role
                           </button>
                         )}
                         <button
@@ -239,19 +258,19 @@ export default function UsersPage() {
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowModal(false) }}>
           <div className="modal">
             <div className="modal-header">
-              <h2 className="modal-title">Create user account</h2>
-              <button className="modal-close" onClick={() => setShowModal(false)}>×</button>
+              <div>
+                <h2 className="modal-title">Provision User Account</h2>
+                <p className="card-subtitle">Generate login credentials and set authorization access tier</p>
+              </div>
+              <button className="modal-close" onClick={() => setShowModal(false)}>✕</button>
             </div>
             {error && <div className="auth-error">{error}</div>}
-            <p className="text-sm text-muted" style={{ marginBottom: 20 }}>
-              Provision a new account. The credentials will be shown once after creation — save them immediately.
-            </p>
             <div className="form-group">
-              <label className="form-label">Full name</label>
+              <label className="form-label">Full Name</label>
               <input className="form-input" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Dr. Priya Sharma" />
             </div>
             <div className="form-group">
-              <label className="form-label">College email *</label>
+              <label className="form-label">Institutional Email <span className="req">*</span></label>
               <input
                 type="email"
                 className="form-input"
@@ -262,19 +281,19 @@ export default function UsersPage() {
               {formErrors.email && <span className="form-error">{formErrors.email}</span>}
             </div>
             <div className="form-group">
-              <label className="form-label">Temporary password *</label>
+              <label className="form-label">Initial Password <span className="req">*</span></label>
               <input
                 type="text"
                 className="form-input"
                 value={form.password}
                 onChange={e => { setForm(f => ({ ...f, password: e.target.value })); setFormErrors(fe => ({ ...fe, password: undefined })) }}
-                placeholder="Min. 8 characters"
+                placeholder="Minimum 8 characters"
               />
               {formErrors.password && <span className="form-error">{formErrors.password}</span>}
-              <p className="text-xs text-muted" style={{ marginTop: 4 }}>Shown in plain text so you can copy and hand it over.</p>
+              <p className="form-hint">Shown in plain text so you can securely copy it and hand over to the user.</p>
             </div>
             <div className="form-group">
-              <label className="form-label">Role *</label>
+              <label className="form-label">Access Role <span className="req">*</span></label>
               <select className="form-select" value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value as Role }))}>
                 {creatableRoles.map(r => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
               </select>
@@ -282,7 +301,7 @@ export default function UsersPage() {
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowModal(false)}>Cancel</button>
               <button id="user-save" className="btn btn-primary" onClick={handleCreate} disabled={saving}>
-                {saving ? 'Creating…' : 'Create account'}
+                {saving ? 'Creating…' : 'Create User Account'}
               </button>
             </div>
           </div>
@@ -292,16 +311,16 @@ export default function UsersPage() {
       {/* Edit role modal (super_admin only) */}
       {showEditRole && editingUser && (
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowEditRole(false) }}>
-          <div className="modal" style={{ maxWidth: 400 }}>
+          <div className="modal" style={{ maxWidth: 440 }}>
             <div className="modal-header">
-              <h2 className="modal-title">Edit role</h2>
-              <button className="modal-close" onClick={() => setShowEditRole(false)}>×</button>
+              <div>
+                <h2 className="modal-title">Modify User Role</h2>
+                <p className="card-subtitle">{editingUser.email ?? editingUser.id.slice(0, 12) + '…'}</p>
+              </div>
+              <button className="modal-close" onClick={() => setShowEditRole(false)}>✕</button>
             </div>
-            <p className="text-sm text-muted" style={{ marginBottom: 16 }}>
-              Changing the role of <strong>{editingUser.email ?? editingUser.id.slice(0, 12) + '…'}</strong>
-            </p>
             <div className="form-group">
-              <label className="form-label">New role</label>
+              <label className="form-label">Assigned Role</label>
               <select className="form-select" value={newRole} onChange={e => setNewRole(e.target.value as Role)}>
                 {(['principal', 'faculty', 'student'] as Role[]).map(r => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
               </select>
@@ -309,7 +328,7 @@ export default function UsersPage() {
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowEditRole(false)}>Cancel</button>
               <button id="user-role-save" className="btn btn-primary" onClick={handleSaveRole} disabled={editRoleSaving}>
-                {editRoleSaving ? 'Saving…' : 'Save role'}
+                {editRoleSaving ? 'Saving…' : 'Save Role Assignment'}
               </button>
             </div>
           </div>
@@ -319,24 +338,27 @@ export default function UsersPage() {
       {/* Credentials card */}
       {credentials && (
         <div className="modal-overlay">
-          <div className="modal" style={{ maxWidth: 480 }}>
+          <div className="modal" style={{ maxWidth: 500 }}>
             <div className="modal-header">
-              <h2 className="modal-title">✅ Account created</h2>
+              <div>
+                <h2 className="modal-title">🎉 User Account Created</h2>
+                <p className="card-subtitle">Account provisioned successfully</p>
+              </div>
             </div>
-            <div style={{ background: 'rgba(255,193,7,0.08)', border: '1px solid #f0b429', borderRadius: 'var(--radius)', padding: '10px 14px', marginBottom: 20, fontSize: 'var(--text-sm)', color: '#b8860b' }}>
-              ⚠️ <strong>Save these credentials now.</strong> The password will not be shown again.
+            <div style={{ background: 'var(--warning-bg)', border: '1px solid var(--warning-ring)', borderRadius: 'var(--radius)', padding: '12px 16px', marginBottom: 20, fontSize: '13.5px', color: 'var(--warning-text)', fontWeight: 500 }}>
+              ⚠️ <strong>Save these credentials now.</strong> The temporary password will not be shown again.
             </div>
-            <div style={{ background: 'var(--stone)', border: '1px solid var(--line)', borderRadius: 'var(--radius)', padding: '16px 20px', marginBottom: 24, fontFamily: 'monospace', fontSize: 'var(--text-sm)', lineHeight: 2 }}>
-              <div><span style={{ opacity: 0.55 }}>Role&nbsp;&nbsp;&nbsp;&nbsp;</span> {ROLE_LABELS[credentials.role]}</div>
-              <div><span style={{ opacity: 0.55 }}>Email&nbsp;&nbsp;&nbsp;</span> {credentials.email}</div>
-              <div><span style={{ opacity: 0.55 }}>Password </span> {credentials.password}</div>
+            <div style={{ background: 'var(--slate-50)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius)', padding: '16px 20px', marginBottom: 24, fontFamily: 'monospace', fontSize: '13.5px', lineHeight: 2.2 }}>
+              <div><span style={{ color: 'var(--slate-500)' }}>Role:&nbsp;&nbsp;&nbsp;&nbsp;</span> <strong>{ROLE_LABELS[credentials.role]}</strong></div>
+              <div><span style={{ color: 'var(--slate-500)' }}>Email:&nbsp;&nbsp;&nbsp;</span> <strong>{credentials.email}</strong></div>
+              <div><span style={{ color: 'var(--slate-500)' }}>Password:</span> <strong style={{ color: 'var(--primary)' }}>{credentials.password}</strong></div>
             </div>
             <div className="modal-footer">
-              <button className="btn btn-secondary" onClick={handleCopy} style={{ minWidth: 130 }}>
-                {copied ? '✓ Copied!' : 'Copy credentials'}
+              <button className="btn btn-secondary" onClick={handleCopy} style={{ minWidth: 140 }}>
+                {copied ? '✓ Copied!' : '📋 Copy Credentials'}
               </button>
               <button id="cred-done" className="btn btn-primary" onClick={() => { setCredentials(null); setCopied(false) }}>
-                Done — I've saved them
+                Done — Saved
               </button>
             </div>
           </div>

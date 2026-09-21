@@ -7,12 +7,19 @@ import PageHeader from '@/components/layout/PageHeader'
 import type { Admission, Course, Department } from '@/lib/types/database.types'
 
 const STATUS_LABELS: Record<string, string> = {
-  applied: 'Applied', under_review: 'Under review',
-  approved: 'Approved', rejected: 'Rejected', waitlisted: 'Waitlisted',
+  applied: 'Applied',
+  under_review: 'Under Review',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  waitlisted: 'Waitlisted',
 }
+
 const STATUS_CLASS: Record<string, string> = {
-  applied: 'status-muted', under_review: 'status-brass',
-  approved: 'status-green', rejected: 'status-red', waitlisted: 'status-brass',
+  applied: 'status-muted',
+  under_review: 'status-amber',
+  approved: 'status-green',
+  rejected: 'status-red',
+  waitlisted: 'status-amber',
 }
 
 interface FormErrors { applicant_name?: string; contact_email?: string }
@@ -130,76 +137,95 @@ export default function AdmissionsPage() {
     return matchSearch && matchStatus
   })
 
-  if (loading) return <div className="loading">Loading admissions…</div>
+  if (loading) {
+    return (
+      <div className="loading">
+        <div className="loading-spinner" />
+        <span>Loading admissions…</span>
+      </div>
+    )
+  }
 
   return (
     <>
       <PageHeader
         title="Admissions"
-        subtitle="Application records and admission status"
+        subtitle="Manage student candidate applications, intake processing, and admission status"
+        icon="📋"
+        accent="indigo"
         action={canWrite ? (
-          <button id="admission-new" className="btn btn-primary" onClick={openNew}>Add application</button>
+          <button id="admission-new" className="btn btn-primary" onClick={openNew}>
+            <span>+</span> Add Application
+          </button>
         ) : undefined}
       />
 
       <div className="toolbar">
         <div className="toolbar-left">
-          <input
-            className="form-input"
-            style={{ width: 220, padding: '6px 0' }}
-            placeholder="Search applicant name or email…"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-          />
+          <div className="search-input-wrapper">
+            <span className="search-icon">🔍</span>
+            <input
+              className="form-input"
+              placeholder="Search applicant name or email…"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+            />
+          </div>
           <select
             className="form-select"
-            style={{ width: 160 }}
+            style={{ width: 170 }}
             value={filterStatus}
             onChange={e => setFilterStatus(e.target.value)}
           >
-            <option value="all">All statuses</option>
+            <option value="all">All Statuses</option>
             {Object.entries(STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
         </div>
-        <div className="text-sm text-muted">{filtered.length} record{filtered.length !== 1 ? 's' : ''}</div>
+        <div className="text-sm text-muted font-semibold">
+          {filtered.length} candidate{filtered.length !== 1 ? 's' : ''}
+        </div>
       </div>
 
       <div className="panel">
         <div className="table-wrapper">
           {filtered.length === 0 ? (
             <div className="empty-state">
-              {search || filterStatus !== 'all' ? 'No records match your filters.' : 'No admission records found.'}
+              <div className="empty-state-icon">📋</div>
+              <div className="empty-state-title">No candidate records found</div>
+              <div className="empty-state-desc">
+                {search || filterStatus !== 'all' ? 'Try adjusting your search query or filters.' : 'Click "Add Application" above to register a new applicant.'}
+              </div>
             </div>
           ) : (
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Applicant</th>
+                  <th>Applicant Details</th>
                   <th>Course</th>
                   <th>Department</th>
                   <th>Status</th>
-                  <th>Applied on</th>
-                  {canWrite && <th>Actions</th>}
+                  <th>Applied On</th>
+                  {canWrite && <th style={{ textAlign: 'right' }}>Actions</th>}
                 </tr>
               </thead>
               <tbody>
                 {filtered.map(a => (
                   <tr key={a.id}>
                     <td>
-                      <div style={{ fontWeight: 500 }}>{a.applicant_name}</div>
+                      <div style={{ fontWeight: 600, color: 'var(--slate-900)' }}>{a.applicant_name}</div>
                       <div className="text-muted text-xs">{a.contact_email}</div>
                     </td>
                     <td className="text-sm">{a.courses?.name ?? '—'}</td>
                     <td className="text-sm">{a.departments?.name ?? '—'}</td>
                     <td>
-                      <span className={`status ${STATUS_CLASS[a.status]}`}>
-                        {STATUS_LABELS[a.status]}
+                      <span className={`status ${STATUS_CLASS[a.status] || 'status-muted'}`}>
+                        {STATUS_LABELS[a.status] || a.status}
                       </span>
                     </td>
-                    <td className="text-sm text-muted">{a.created_at?.slice(0, 10)}</td>
+                    <td className="text-sm text-muted tabular-nums">{a.created_at?.slice(0, 10)}</td>
                     {canWrite && (
-                      <td>
-                        <div style={{ display: 'flex', gap: 8 }}>
+                      <td style={{ textAlign: 'right' }}>
+                        <div style={{ display: 'inline-flex', gap: 6 }}>
                           <button className="btn btn-secondary btn-sm" onClick={() => openEdit(a)}>Edit</button>
                           {a.status !== 'rejected' && (
                             <button className="btn btn-secondary btn-sm" onClick={() => handleWithdraw(a)}>Withdraw</button>
@@ -220,47 +246,55 @@ export default function AdmissionsPage() {
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowModal(false) }}>
           <div className="modal">
             <div className="modal-header">
-              <h2 className="modal-title">{editing ? 'Edit application' : 'New application'}</h2>
-              <button className="modal-close" onClick={() => setShowModal(false)}>×</button>
+              <div>
+                <h2 className="modal-title">{editing ? 'Edit Application' : 'New Candidate Application'}</h2>
+                <p className="card-subtitle">Fill in the candidate details and academic course assignment</p>
+              </div>
+              <button className="modal-close" onClick={() => setShowModal(false)}>✕</button>
             </div>
 
             {error && <div className="auth-error">{error}</div>}
 
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Applicant name *</label>
+                <label className="form-label">Applicant Name <span className="req">*</span></label>
                 <input
                   className="form-input"
+                  placeholder="e.g. John Doe"
                   value={form.applicant_name ?? ''}
                   onChange={e => { setForm(f => ({ ...f, applicant_name: e.target.value })); setFormErrors(fe => ({ ...fe, applicant_name: undefined })) }}
                 />
                 {formErrors.applicant_name && <span className="form-error">{formErrors.applicant_name}</span>}
               </div>
               <div className="form-group">
-                <label className="form-label">Date of birth</label>
+                <label className="form-label">Date of Birth</label>
                 <input type="date" className="form-input" value={form.dob ?? ''} onChange={e => setForm(f => ({ ...f, dob: e.target.value }))} />
               </div>
             </div>
+
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Contact email *</label>
+                <label className="form-label">Contact Email <span className="req">*</span></label>
                 <input
                   type="email"
                   className="form-input"
+                  placeholder="candidate@example.com"
                   value={form.contact_email ?? ''}
                   onChange={e => { setForm(f => ({ ...f, contact_email: e.target.value })); setFormErrors(fe => ({ ...fe, contact_email: undefined })) }}
                 />
                 {formErrors.contact_email && <span className="form-error">{formErrors.contact_email}</span>}
               </div>
               <div className="form-group">
-                <label className="form-label">Contact phone</label>
-                <input className="form-input" value={form.contact_phone ?? ''} onChange={e => setForm(f => ({ ...f, contact_phone: e.target.value }))} />
+                <label className="form-label">Contact Phone</label>
+                <input className="form-input" placeholder="+91 98765 43210" value={form.contact_phone ?? ''} onChange={e => setForm(f => ({ ...f, contact_phone: e.target.value }))} />
               </div>
             </div>
+
             <div className="form-group">
-              <label className="form-label">Previous institution</label>
-              <input className="form-input" value={form.previous_institution ?? ''} onChange={e => setForm(f => ({ ...f, previous_institution: e.target.value }))} />
+              <label className="form-label">Previous Institution</label>
+              <input className="form-input" placeholder="School / Junior College Name" value={form.previous_institution ?? ''} onChange={e => setForm(f => ({ ...f, previous_institution: e.target.value }))} />
             </div>
+
             <div className="form-row">
               <div className="form-group">
                 <label className="form-label">Department</label>
@@ -270,13 +304,14 @@ export default function AdmissionsPage() {
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label">Course applied for</label>
+                <label className="form-label">Course Applied For</label>
                 <select className="form-select" value={form.course_id ?? ''} onChange={e => setForm(f => ({ ...f, course_id: e.target.value || undefined }))}>
                   <option value="">Select course</option>
                   {courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </div>
             </div>
+
             <div className="form-row">
               <div className="form-group">
                 <label className="form-label">Status</label>
@@ -285,19 +320,20 @@ export default function AdmissionsPage() {
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label">Admission date</label>
+                <label className="form-label">Admission Date</label>
                 <input type="date" className="form-input" value={form.admission_date ?? ''} onChange={e => setForm(f => ({ ...f, admission_date: e.target.value }))} />
               </div>
             </div>
+
             <div className="form-group">
-              <label className="form-label">Remarks</label>
-              <textarea className="form-textarea" value={form.remarks ?? ''} onChange={e => setForm(f => ({ ...f, remarks: e.target.value }))} />
+              <label className="form-label">Remarks / Internal Notes</label>
+              <textarea className="form-textarea" placeholder="Optional notes regarding quota, scholarship, or documents…" value={form.remarks ?? ''} onChange={e => setForm(f => ({ ...f, remarks: e.target.value }))} />
             </div>
 
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowModal(false)}>Cancel</button>
               <button id="admission-save" className="btn btn-primary" onClick={handleSave} disabled={saving}>
-                {saving ? 'Saving…' : 'Save'}
+                {saving ? 'Saving…' : 'Save Application'}
               </button>
             </div>
           </div>

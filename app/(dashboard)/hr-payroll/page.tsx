@@ -117,13 +117,22 @@ export default function HRPayrollPage() {
     return true
   })
 
-  if (loading) return <div className="loading">Loading HR & Payroll…</div>
+  if (loading) {
+    return (
+      <div className="loading">
+        <div className="loading-spinner" />
+        <span>Loading human resources & payroll…</span>
+      </div>
+    )
+  }
 
   return (
     <>
       <PageHeader
         title="HR & Payroll"
-        subtitle="Staff directory and salary records"
+        subtitle="Manage faculty directories, administrative staff records, and compensation payrolls"
+        icon="💼"
+        accent="sky"
         action={canWrite && tab === 'payroll' ? (
           <button id="payroll-new" className="btn btn-primary" onClick={() => {
             setEditing(null)
@@ -131,19 +140,21 @@ export default function HRPayrollPage() {
             setFormErrors({})
             setShowModal(true)
             setError(null)
-          }}>Add payroll record</button>
+          }}>
+            <span>+</span> Add Payroll Record
+          </button>
         ) : undefined}
       />
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 0, marginBottom: 20, borderBottom: '1px solid var(--line)' }}>
+      <div className="tabs-container">
         {(['staff', 'payroll'] as const).map(t => (
           <button
             key={t}
-            style={{ padding: '8px 16px', background: 'none', border: 'none', borderBottom: tab === t ? '2px solid var(--brass)' : '2px solid transparent', cursor: 'pointer', fontSize: 'var(--text-sm)', color: tab === t ? 'var(--ink)' : 'var(--ink-muted)', fontFamily: 'var(--font-body)' }}
+            className={`tab-btn${tab === t ? ' active' : ''}`}
             onClick={() => setTab(t)}
           >
-            {t === 'staff' ? 'Staff directory' : 'Payroll records'}
+            {t === 'staff' ? 'Staff Directory' : 'Salary & Payroll Ledger'}
           </button>
         ))}
       </div>
@@ -151,67 +162,87 @@ export default function HRPayrollPage() {
       {/* ── Staff directory tab ── */}
       {tab === 'staff' && (
         <>
-          <h2 style={{ fontFamily: 'var(--font-body)', fontSize: 'var(--text-sm)', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-muted)', marginBottom: 12 }}>Faculty</h2>
-          <div className="panel" style={{ marginBottom: 24 }}>
-            <div className="table-wrapper">
-              {faculty.length === 0 ? (
-                <div className="empty-state">No faculty records.</div>
-              ) : (
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Email</th>
-                      <th>Designation</th>
-                      <th>Joining date</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {faculty.map(f => (
-                      <tr key={f.id}>
-                        <td style={{ fontWeight: 500 }}>{f.name}</td>
-                        <td className="text-sm text-muted">{f.email}</td>
-                        <td className="text-sm">{f.designation ?? '—'}</td>
-                        <td className="text-sm text-muted">{f.joining_date ?? '—'}</td>
-                        <td><span className={`status ${f.status === 'active' ? 'status-green' : 'status-muted'}`}>{f.status}</span></td>
+          <div style={{ marginBottom: 24 }}>
+            <div className="section-title">Teaching Faculty Members</div>
+            <div className="panel">
+              <div className="table-wrapper">
+                {faculty.length === 0 ? (
+                  <div className="empty-state">
+                    <div className="empty-state-title">No faculty records found</div>
+                  </div>
+                ) : (
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Faculty Name</th>
+                        <th>Email Address</th>
+                        <th>Designation</th>
+                        <th>Date of Joining</th>
+                        <th>Status</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
+                    </thead>
+                    <tbody>
+                      {faculty.map(f => (
+                        <tr key={f.id}>
+                          <td>
+                            <div style={{ fontWeight: 600, color: 'var(--slate-900)' }}>{f.name}</div>
+                          </td>
+                          <td className="text-sm text-muted">{f.email}</td>
+                          <td className="text-sm font-semibold">{f.designation ?? '—'}</td>
+                          <td className="text-sm text-muted tabular-nums">{f.joining_date ?? '—'}</td>
+                          <td>
+                            <span className={`badge ${f.status === 'active' ? 'badge-success' : 'badge-neutral'}`}>
+                              {f.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
             </div>
           </div>
 
-          <h2 style={{ fontFamily: 'var(--font-body)', fontSize: 'var(--text-sm)', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-muted)', marginBottom: 12 }}>Administrative Staff</h2>
-          <div className="panel">
-            <div className="table-wrapper">
-              {staff.length === 0 ? (
-                <div className="empty-state">No staff records.</div>
-              ) : (
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Email</th>
-                      <th>Designation</th>
-                      <th>Joining date</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {staff.map(s => (
-                      <tr key={s.id}>
-                        <td style={{ fontWeight: 500 }}>{s.name}</td>
-                        <td className="text-sm text-muted">{s.email}</td>
-                        <td className="text-sm">{s.designation ?? '—'}</td>
-                        <td className="text-sm text-muted">{s.joining_date ?? '—'}</td>
-                        <td><span className={`status ${s.status === 'active' ? 'status-green' : 'status-muted'}`}>{s.status}</span></td>
+          <div>
+            <div className="section-title">Administrative & Support Staff</div>
+            <div className="panel">
+              <div className="table-wrapper">
+                {staff.length === 0 ? (
+                  <div className="empty-state">
+                    <div className="empty-state-title">No staff records found</div>
+                  </div>
+                ) : (
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Staff Member</th>
+                        <th>Email Address</th>
+                        <th>Role / Designation</th>
+                        <th>Date of Joining</th>
+                        <th>Status</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
+                    </thead>
+                    <tbody>
+                      {staff.map(s => (
+                        <tr key={s.id}>
+                          <td>
+                            <div style={{ fontWeight: 600, color: 'var(--slate-900)' }}>{s.name}</div>
+                          </td>
+                          <td className="text-sm text-muted">{s.email}</td>
+                          <td className="text-sm font-semibold">{s.designation ?? '—'}</td>
+                          <td className="text-sm text-muted tabular-nums">{s.joining_date ?? '—'}</td>
+                          <td>
+                            <span className={`badge ${s.status === 'active' ? 'badge-success' : 'badge-neutral'}`}>
+                              {s.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
             </div>
           </div>
         </>
@@ -222,51 +253,63 @@ export default function HRPayrollPage() {
         <>
           <div className="toolbar">
             <div className="toolbar-left">
-              <select className="form-select" style={{ width: 150 }} value={filterStaffType} onChange={e => setFilterStaffType(e.target.value)}>
-                <option value="">All types</option>
+              <select className="form-select" style={{ width: 160 }} value={filterStaffType} onChange={e => setFilterStaffType(e.target.value)}>
+                <option value="">All Staff Roles</option>
                 <option value="faculty">Faculty</option>
                 <option value="staff">Staff</option>
               </select>
-              <select className="form-select" style={{ width: 150 }} value={filterPayStatus} onChange={e => setFilterPayStatus(e.target.value)}>
-                <option value="">All statuses</option>
+              <select className="form-select" style={{ width: 160 }} value={filterPayStatus} onChange={e => setFilterPayStatus(e.target.value)}>
+                <option value="">All Statuses</option>
                 <option value="pending">Pending</option>
                 <option value="paid">Paid</option>
               </select>
             </div>
-            <div className="text-sm text-muted">{filteredPayroll.length} record{filteredPayroll.length !== 1 ? 's' : ''}</div>
+            <div className="text-sm text-muted font-semibold">{filteredPayroll.length} payroll record{filteredPayroll.length !== 1 ? 's' : ''}</div>
           </div>
 
           <div className="panel">
             <div className="table-wrapper">
               {filteredPayroll.length === 0 ? (
-                <div className="empty-state">No payroll records found.</div>
+                <div className="empty-state">
+                  <div className="empty-state-icon">💼</div>
+                  <div className="empty-state-title">No payroll statements found</div>
+                  <div className="empty-state-desc">Generate monthly payroll records using the action button above.</div>
+                </div>
               ) : (
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Name</th>
-                      <th>Type</th>
-                      <th>Month / Year</th>
-                      <th className="num">Base salary</th>
+                      <th>Employee Name</th>
+                      <th>Staff Category</th>
+                      <th>Billing Month</th>
+                      <th className="num">Base Salary</th>
                       <th className="num">Deductions</th>
-                      <th className="num">Net pay</th>
-                      <th>Status</th>
-                      <th>Actions</th>
+                      <th className="num">Net Pay</th>
+                      <th>Disbursement Status</th>
+                      <th style={{ textAlign: 'right' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredPayroll.map(r => (
                       <tr key={r.id}>
-                        <td style={{ fontWeight: 500 }}>{personNames[r.person_id] ?? r.person_id.slice(0, 8) + '…'}</td>
-                        <td className="text-sm" style={{ textTransform: 'capitalize' }}>{r.staff_type}</td>
-                        <td className="text-sm text-muted">{MONTHS[r.month - 1]} {r.year}</td>
-                        <td className="num">₹{Number(r.base_salary).toLocaleString()}</td>
-                        <td className="num text-muted">₹{Number(r.deductions).toLocaleString()}</td>
-                        <td className="num" style={{ fontWeight: 600 }}>₹{Number(r.net_pay).toLocaleString()}</td>
-                        <td><span className={`status ${r.payment_status === 'paid' ? 'status-green' : 'status-brass'}`}>{r.payment_status}</span></td>
+                        <td style={{ fontWeight: 600, color: 'var(--slate-900)' }}>{personNames[r.person_id] ?? r.person_id.slice(0, 8) + '…'}</td>
+                        <td className="text-sm" style={{ textTransform: 'capitalize' }}>
+                          <span className="badge badge-neutral" style={{ textTransform: 'capitalize' }}>{r.staff_type}</span>
+                        </td>
+                        <td className="text-sm text-muted tabular-nums">{MONTHS[r.month - 1]} {r.year}</td>
+                        <td className="num tabular-nums">₹{Number(r.base_salary).toLocaleString()}</td>
+                        <td className="num text-muted tabular-nums">₹{Number(r.deductions).toLocaleString()}</td>
+                        <td className="num tabular-nums" style={{ fontWeight: 700, color: 'var(--slate-900)' }}>₹{Number(r.net_pay).toLocaleString()}</td>
                         <td>
-                          <div style={{ display: 'flex', gap: 8 }}>
-                            <button className="btn btn-secondary btn-sm" onClick={() => { setPayslipRecord(r); setShowPayslip(true) }}>Payslip</button>
+                          <span className={`badge ${r.payment_status === 'paid' ? 'badge-success' : 'badge-warning'}`}>
+                            {r.payment_status}
+                          </span>
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <div style={{ display: 'inline-flex', gap: 6 }}>
+                            <button className="btn btn-secondary btn-sm" onClick={() => { setPayslipRecord(r); setShowPayslip(true) }}>
+                              📄 Payslip
+                            </button>
                             {canWrite && (
                               <>
                                 <button className="btn btn-secondary btn-sm" onClick={() => { setEditing(r); setForm({ ...r }); setFormErrors({}); setShowModal(true); setError(null) }}>Edit</button>
@@ -290,20 +333,23 @@ export default function HRPayrollPage() {
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowModal(false) }}>
           <div className="modal">
             <div className="modal-header">
-              <h2 className="modal-title">{editing ? 'Edit payroll record' : 'New payroll record'}</h2>
-              <button className="modal-close" onClick={() => setShowModal(false)}>×</button>
+              <div>
+                <h2 className="modal-title">{editing ? 'Edit Payroll Statement' : 'New Payroll Disbursement'}</h2>
+                <p className="card-subtitle">Calculate monthly compensation and statutory deductions</p>
+              </div>
+              <button className="modal-close" onClick={() => setShowModal(false)}>✕</button>
             </div>
             {error && <div className="auth-error">{error}</div>}
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Staff type *</label>
+                <label className="form-label">Staff Category <span className="req">*</span></label>
                 <select className="form-select" value={form.staff_type ?? 'faculty'} onChange={e => setForm(f => ({ ...f, staff_type: e.target.value as Payroll['staff_type'], person_id: undefined }))}>
-                  <option value="faculty">Faculty</option>
-                  <option value="staff">Staff</option>
+                  <option value="faculty">Faculty Member</option>
+                  <option value="staff">Administrative Staff</option>
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label">Person *</label>
+                <label className="form-label">Employee <span className="req">*</span></label>
                 <select className="form-select" value={form.person_id ?? ''} onChange={e => { setForm(f => ({ ...f, person_id: e.target.value })); setFormErrors(fe => ({ ...fe, person_id: undefined })) }}>
                   <option value="">Select person</option>
                   {(form.staff_type === 'faculty' ? faculty : staff).map(p => (
@@ -315,19 +361,19 @@ export default function HRPayrollPage() {
             </div>
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Month *</label>
+                <label className="form-label">Pay Month <span className="req">*</span></label>
                 <select className="form-select" value={form.month ?? currentMonth} onChange={e => setForm(f => ({ ...f, month: Number(e.target.value) }))}>
                   {MONTHS.map((m, i) => <option key={i + 1} value={i + 1}>{m}</option>)}
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label">Year *</label>
+                <label className="form-label">Pay Year <span className="req">*</span></label>
                 <input type="number" className="form-input" value={form.year ?? currentYear} onChange={e => setForm(f => ({ ...f, year: Number(e.target.value) }))} />
               </div>
             </div>
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Base salary (₹) *</label>
+                <label className="form-label">Base Salary (₹) <span className="req">*</span></label>
                 <input type="number" className="form-input" value={form.base_salary ?? ''} onChange={e => { setForm(f => ({ ...f, base_salary: Number(e.target.value) })); setFormErrors(fe => ({ ...fe, base_salary: undefined })) }} />
                 {formErrors.base_salary && <span className="form-error">{formErrors.base_salary}</span>}
               </div>
@@ -337,25 +383,28 @@ export default function HRPayrollPage() {
               </div>
             </div>
             {/* Net pay preview */}
-            <div className="text-sm" style={{ marginBottom: 16, padding: '8px 0', borderTop: '1px solid var(--line)' }}>
-              Net pay: <strong>₹{(Number(form.base_salary ?? 0) - Number(form.deductions ?? 0)).toLocaleString()}</strong>
+            <div style={{ padding: '10px 14px', background: 'var(--slate-50)', borderRadius: 'var(--radius)', border: '1px solid var(--border-color)', marginBottom: 16, fontSize: '13.5px', color: 'var(--slate-700)', display: 'flex', justifyContent: 'space-between' }}>
+              <span>Computed Net Pay:</span>
+              <strong style={{ color: 'var(--primary)' }}>₹{(Number(form.base_salary ?? 0) - Number(form.deductions ?? 0)).toLocaleString()}</strong>
             </div>
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Payment status</label>
+                <label className="form-label">Payment Status</label>
                 <select className="form-select" value={form.payment_status ?? 'pending'} onChange={e => setForm(f => ({ ...f, payment_status: e.target.value as Payroll['payment_status'] }))}>
                   <option value="pending">Pending</option>
                   <option value="paid">Paid</option>
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label">Payment date</label>
+                <label className="form-label">Disbursement Date</label>
                 <input type="date" className="form-input" value={form.payment_date ?? ''} onChange={e => setForm(f => ({ ...f, payment_date: e.target.value }))} />
               </div>
             </div>
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowModal(false)}>Cancel</button>
-              <button id="payroll-save" className="btn btn-primary" onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+              <button id="payroll-save" className="btn btn-primary" onClick={handleSave} disabled={saving}>
+                {saving ? 'Saving…' : 'Save Payroll Record'}
+              </button>
             </div>
           </div>
         </div>
@@ -364,43 +413,48 @@ export default function HRPayrollPage() {
       {/* Payslip modal */}
       {showPayslip && payslipRecord && (
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowPayslip(false) }}>
-          <div className="modal" style={{ maxWidth: 480 }}>
+          <div className="modal" style={{ maxWidth: 500 }}>
             <div className="modal-header">
-              <h2 className="modal-title">Payslip</h2>
-              <button className="modal-close" onClick={() => setShowPayslip(false)}>×</button>
-            </div>
-            <div style={{ marginBottom: 16 }}>
-              <button className="btn btn-secondary btn-sm" onClick={() => window.print()}>Print / save as PDF</button>
-            </div>
-            <div style={{ border: '1px solid var(--line)', borderRadius: 'var(--radius)', padding: 24 }}>
-              <div style={{ textAlign: 'center', marginBottom: 20 }}>
-                <div style={{ fontFamily: 'var(--font-body)', fontSize: 'var(--text-xs)', fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase' }}>College ERP</div>
-                <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--text-lg)', fontWeight: 300, marginTop: 4 }}>Payslip</div>
-                <div className="text-xs text-muted" style={{ marginTop: 4 }}>{MONTHS[payslipRecord.month - 1]} {payslipRecord.year}</div>
+              <div>
+                <h2 className="modal-title">Employee Salary Payslip</h2>
+                <p className="card-subtitle">{MONTHS[payslipRecord.month - 1]} {payslipRecord.year}</p>
               </div>
-              <hr style={{ border: 'none', borderTop: '1px solid var(--line)', margin: '0 0 16px 0' }} />
+              <button className="modal-close" onClick={() => setShowPayslip(false)}>✕</button>
+            </div>
+            <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'flex-end' }}>
+              <button className="btn btn-secondary btn-sm" onClick={() => window.print()}>
+                🖨️ Print Payslip
+              </button>
+            </div>
+            <div style={{ border: '1px solid var(--border-color)', borderRadius: 'var(--radius)', padding: 24, background: 'var(--slate-50)' }}>
+              <div style={{ textAlign: 'center', marginBottom: 20 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--primary)' }}>College ERP Cloud</div>
+                <div style={{ fontSize: 18, fontWeight: 700, marginTop: 4, color: 'var(--slate-900)' }}>Monthly Salary Slip</div>
+                <div className="text-xs text-muted" style={{ marginTop: 2 }}>{MONTHS[payslipRecord.month - 1]} {payslipRecord.year}</div>
+              </div>
+              <hr style={{ border: 'none', borderTop: '1px solid var(--border-color)', margin: '0 0 16px 0' }} />
               <table style={{ width: '100%', fontSize: 'var(--text-sm)', borderCollapse: 'collapse' }}>
                 <tbody>
                   {[
-                    ['Employee', personNames[payslipRecord.person_id] ?? '—'],
-                    ['Type', payslipRecord.staff_type],
-                    ['Month / Year', `${MONTHS[payslipRecord.month - 1]} ${payslipRecord.year}`],
-                    ['Base salary', `₹${Number(payslipRecord.base_salary).toLocaleString()}`],
+                    ['Employee Name', personNames[payslipRecord.person_id] ?? '—'],
+                    ['Staff Type', payslipRecord.staff_type],
+                    ['Pay Period', `${MONTHS[payslipRecord.month - 1]} ${payslipRecord.year}`],
+                    ['Base Gross Salary', `₹${Number(payslipRecord.base_salary).toLocaleString()}`],
                     ['Deductions', `₹${Number(payslipRecord.deductions).toLocaleString()}`],
-                    ['Net pay', `₹${Number(payslipRecord.net_pay).toLocaleString()}`],
-                    ['Payment status', payslipRecord.payment_status],
-                    ['Payment date', payslipRecord.payment_date ?? '—'],
+                    ['Net Disbursed Pay', `₹${Number(payslipRecord.net_pay).toLocaleString()}`],
+                    ['Disbursement Status', payslipRecord.payment_status],
+                    ['Payment Date', payslipRecord.payment_date ?? '—'],
                   ].map(([label, value]) => (
-                    <tr key={label}>
-                      <td style={{ padding: '6px 0', color: 'var(--ink-muted)', width: '40%' }}>{label}</td>
-                      <td style={{ padding: '6px 0', fontWeight: label === 'Net pay' ? 700 : 400, textTransform: (label === 'Type' || label === 'Payment status') ? 'capitalize' : 'none' }}>{value}</td>
+                    <tr key={label} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                      <td style={{ padding: '8px 0', color: 'var(--slate-500)', width: '45%' }}>{label}</td>
+                      <td style={{ padding: '8px 0', fontWeight: label === 'Net Disbursed Pay' ? 700 : 500, textTransform: (label === 'Staff Type' || label === 'Disbursement Status') ? 'capitalize' : 'none' }}>{value}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
             <div className="modal-footer">
-              <button className="btn btn-primary" onClick={() => setShowPayslip(false)}>Close</button>
+              <button className="btn btn-primary" onClick={() => setShowPayslip(false)}>Close Slip</button>
             </div>
           </div>
         </div>

@@ -210,36 +210,80 @@ export default function FeesPage() {
   })
 
   const canWrite = role === 'principal' || role === 'super_admin'
-  if (loading) return <div className="loading">Loading fees…</div>
+  if (loading) {
+    return (
+      <div className="loading">
+        <div className="loading-spinner" />
+        <span>Loading fee records…</span>
+      </div>
+    )
+  }
 
   return (
     <>
       <PageHeader
-        title="Fees"
-        subtitle="Fee records and payment tracking (cash only)"
+        title="Fees & Payments"
+        subtitle="Manage student fee allocations, cash collections, and balance records"
+        icon="💳"
+        accent="orange"
         action={canWrite ? (
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button id="fee-new" className="btn btn-primary" onClick={openNew}>Add fee record</button>
-            <button id="fee-bulk" className="btn btn-secondary" onClick={openBulk}>Bulk add (by class)</button>
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button id="fee-new" className="btn btn-primary" onClick={openNew}>
+              <span>+</span> Record Payment
+            </button>
+            <button id="fee-bulk" className="btn btn-secondary" onClick={openBulk}>
+              Bulk Allocate by Class
+            </button>
           </div>
         ) : undefined}
       />
 
       {loadError && (
-        <div className="auth-error" style={{ marginBottom: 16 }} role="alert">
+        <div className="auth-error" style={{ marginBottom: 20 }} role="alert">
           Couldn't load fee data: {loadError}
         </div>
       )}
 
       {/* Student overview */}
       {role === 'student' && fees.length > 0 && (
-        <div className="panel" style={{ marginBottom: 24 }}>
-          <div className="panel-header"><h2 className="panel-title">My fee overview</h2></div>
-          <div className="stats-grid" style={{ marginBottom: 16 }}>
-            <div className="stat-cell"><div className="stat-value">₹{studentFeeOverview.due.toLocaleString()}</div><div className="stat-label">Total fee due</div></div>
-            <div className="stat-cell"><div className="stat-value" style={{ color: 'var(--sage)' }}>₹{studentFeeOverview.paid.toLocaleString()}</div><div className="stat-label">Total paid</div></div>
-            <div className="stat-cell"><div className="stat-value" style={{ color: studentFeeOverview.balance > 0 ? 'var(--bordeaux)' : 'var(--sage)' }}>₹{studentFeeOverview.balance.toLocaleString()}</div><div className="stat-label">Outstanding balance</div></div>
-            <div className="stat-cell"><div className="stat-value" style={{ color: 'var(--sage)' }}>{studentFeeOverview.records}</div><div className="stat-label">Fee entries</div></div>
+        <div className="stats-grid">
+          <div className="stat-card">
+            <div className="stat-card-top">
+              <span className="stat-label">Total Fee Due</span>
+              <div className="stat-icon-chip" style={{ background: 'var(--chip-blue-bg)', color: 'var(--chip-blue-text)' }}>
+                📋
+              </div>
+            </div>
+            <div className="stat-value">₹{studentFeeOverview.due.toLocaleString()}</div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-card-top">
+              <span className="stat-label">Total Paid</span>
+              <div className="stat-icon-chip" style={{ background: 'var(--chip-emerald-bg)', color: 'var(--chip-emerald-text)' }}>
+                ✅
+              </div>
+            </div>
+            <div className="stat-value" style={{ color: 'var(--success-text)' }}>₹{studentFeeOverview.paid.toLocaleString()}</div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-card-top">
+              <span className="stat-label">Outstanding Balance</span>
+              <div className="stat-icon-chip" style={{ background: 'var(--chip-rose-bg)', color: 'var(--chip-rose-text)' }}>
+                ⚠️
+              </div>
+            </div>
+            <div className="stat-value" style={{ color: studentFeeOverview.balance > 0 ? 'var(--danger-text)' : 'var(--success-text)' }}>
+              ₹{studentFeeOverview.balance.toLocaleString()}
+            </div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-card-top">
+              <span className="stat-label">Fee Invoices</span>
+              <div className="stat-icon-chip" style={{ background: 'var(--chip-orange-bg)', color: 'var(--chip-orange-text)' }}>
+                💳
+              </div>
+            </div>
+            <div className="stat-value">{studentFeeOverview.records}</div>
           </div>
         </div>
       )}
@@ -247,25 +291,84 @@ export default function FeesPage() {
       {/* Admin overview */}
       {(role === 'principal' || role === 'super_admin') && (
         <div className="panel" style={{ marginBottom: 24 }}>
-          <div className="panel-header"><h2 className="panel-title">Fee overview</h2></div>
-          <div className="stats-grid" style={{ marginBottom: 16 }}>
-            <div className="stat-cell"><div className="stat-value">₹{totals.due.toLocaleString()}</div><div className="stat-label">Total fees due</div></div>
-            <div className="stat-cell"><div className="stat-value" style={{ color: 'var(--sage)' }}>₹{totals.paid.toLocaleString()}</div><div className="stat-label">Total collected</div></div>
-            <div className="stat-cell"><div className="stat-value" style={{ color: totals.balance > 0 ? 'var(--bordeaux)' : 'var(--sage)' }}>₹{totals.balance.toLocaleString()}</div><div className="stat-label">Outstanding balance</div></div>
-            <div className="stat-cell"><div className="stat-value" style={{ color: 'var(--sage)' }}>{fullyPaidCount}</div><div className="stat-label">Students fully paid</div></div>
-            <div className="stat-cell"><div className="stat-value" style={{ color: pendingCount > 0 ? 'var(--bordeaux)' : 'var(--sage)' }}>{pendingCount}</div><div className="stat-label">Students pending</div></div>
+          <div className="panel-header">
+            <div>
+              <h2 className="panel-title">Institutional Collection Overview</h2>
+              <p className="card-subtitle">Aggregated fee receivables, collections, and defaulter status</p>
+            </div>
           </div>
+          <div className="stats-grid" style={{ marginBottom: 20 }}>
+            <div className="stat-card">
+              <div className="stat-card-top">
+                <span className="stat-label">Total Fees Due</span>
+                <div className="stat-icon-chip" style={{ background: 'var(--chip-blue-bg)', color: 'var(--chip-blue-text)' }}>
+                  🏛️
+                </div>
+              </div>
+              <div className="stat-value">₹{totals.due.toLocaleString()}</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-card-top">
+                <span className="stat-label">Total Collected</span>
+                <div className="stat-icon-chip" style={{ background: 'var(--chip-emerald-bg)', color: 'var(--chip-emerald-text)' }}>
+                  💵
+                </div>
+              </div>
+              <div className="stat-value" style={{ color: 'var(--success-text)' }}>₹{totals.paid.toLocaleString()}</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-card-top">
+                <span className="stat-label">Outstanding Ledger</span>
+                <div className="stat-icon-chip" style={{ background: 'var(--chip-rose-bg)', color: 'var(--chip-rose-text)' }}>
+                  📉
+                </div>
+              </div>
+              <div className="stat-value" style={{ color: totals.balance > 0 ? 'var(--danger-text)' : 'var(--success-text)' }}>
+                ₹{totals.balance.toLocaleString()}
+              </div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-card-top">
+                <span className="stat-label">Students Fully Paid</span>
+                <div className="stat-icon-chip" style={{ background: 'var(--chip-emerald-bg)', color: 'var(--chip-emerald-text)' }}>
+                  🎓
+                </div>
+              </div>
+              <div className="stat-value" style={{ color: 'var(--success-text)' }}>{fullyPaidCount}</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-card-top">
+                <span className="stat-label">Students Pending</span>
+                <div className="stat-icon-chip" style={{ background: 'var(--chip-amber-bg)', color: 'var(--chip-amber-text)' }}>
+                  ⏳
+                </div>
+              </div>
+              <div className="stat-value" style={{ color: pendingCount > 0 ? 'var(--warning-text)' : 'var(--success-text)' }}>
+                {pendingCount}
+              </div>
+            </div>
+          </div>
+
           {byType.length > 0 && (
             <div className="table-wrapper">
               <table className="data-table">
-                <thead><tr><th>Fee type</th><th className="num">Due</th><th className="num">Paid</th><th className="num">Balance</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th>Fee Category</th>
+                    <th className="num">Due Amount</th>
+                    <th className="num">Collected</th>
+                    <th className="num">Balance Remaining</th>
+                  </tr>
+                </thead>
                 <tbody>
                   {byType.map(t => (
                     <tr key={t.type}>
-                      <td className="text-sm" style={{ textTransform: 'capitalize' }}>{t.type}</td>
+                      <td className="text-sm" style={{ textTransform: 'capitalize', fontWeight: 600, color: 'var(--slate-800)' }}>{t.type}</td>
                       <td className="num text-sm">₹{t.due.toLocaleString()}</td>
-                      <td className="num text-sm" style={{ color: 'var(--sage)' }}>₹{t.paid.toLocaleString()}</td>
-                      <td className="num text-sm" style={{ color: (t.due - t.paid) > 0 ? 'var(--bordeaux)' : 'var(--sage)' }}>₹{(t.due - t.paid).toLocaleString()}</td>
+                      <td className="num text-sm" style={{ color: 'var(--success-text)', fontWeight: 600 }}>₹{t.paid.toLocaleString()}</td>
+                      <td className="num text-sm" style={{ color: (t.due - t.paid) > 0 ? 'var(--danger-text)' : 'var(--success-text)', fontWeight: 600 }}>
+                        ₹{(t.due - t.paid).toLocaleString()}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -278,54 +381,64 @@ export default function FeesPage() {
       {/* Filter toolbar */}
       <div className="toolbar">
         <div className="toolbar-left">
-          <select className="form-select" style={{ width: 160 }} value={filterType} onChange={e => setFilterType(e.target.value)}>
-            <option value="">All fee types</option>
+          <select className="form-select" style={{ width: 180 }} value={filterType} onChange={e => setFilterType(e.target.value)}>
+            <option value="">All Fee Types</option>
             {FEE_TYPES.map(t => <option key={t} value={t} style={{ textTransform: 'capitalize' }}>{t}</option>)}
           </select>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--text-sm)', cursor: 'pointer' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--text-sm)', color: 'var(--slate-700)', cursor: 'pointer', fontWeight: 500 }}>
             <input type="checkbox" checked={showDueOnly} onChange={e => setShowDueOnly(e.target.checked)} />
             Show only with balance due
           </label>
         </div>
-        <div className="text-sm text-muted">{filteredFees.length} record{filteredFees.length !== 1 ? 's' : ''}</div>
+        <div className="text-sm text-muted font-semibold">{filteredFees.length} record{filteredFees.length !== 1 ? 's' : ''}</div>
       </div>
 
       <div className="panel">
         <div className="table-wrapper">
           {filteredFees.length === 0 ? (
-            <div className="empty-state">{showDueOnly ? 'No outstanding balances.' : 'No fee records found.'}</div>
+            <div className="empty-state">
+              <div className="empty-state-icon">💳</div>
+              <div className="empty-state-title">{showDueOnly ? 'No outstanding balances' : 'No fee records found'}</div>
+              <div className="empty-state-desc">All fee dues have been settled or no entries match your search filter.</div>
+            </div>
           ) : (
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Student</th>
-                  <th>Type</th>
-                  <th>Academic year</th>
-                  <th className="num">Total due</th>
-                  <th className="num">Amount paid</th>
+                  <th>Student Details</th>
+                  <th>Fee Type</th>
+                  <th>Academic Year</th>
+                  <th className="num">Total Due</th>
+                  <th className="num">Amount Paid</th>
                   <th className="num">Balance</th>
                   <th>Receipt</th>
-                  {canWrite && <th>Actions</th>}
+                  {canWrite && <th style={{ textAlign: 'right' }}>Actions</th>}
                 </tr>
               </thead>
               <tbody>
                 {filteredFees.map(f => (
                   <tr key={f.id}>
                     <td>
-                      <div style={{ fontWeight: 500 }}>{f.students?.name ?? '—'}</div>
+                      <div style={{ fontWeight: 600, color: 'var(--slate-900)' }}>{f.students?.name ?? '—'}</div>
                       <div className="text-xs text-muted">{f.students?.email ?? ''}</div>
                     </td>
-                    <td className="text-sm" style={{ textTransform: 'capitalize' }}>{f.fee_type}</td>
-                    <td className="text-sm text-muted">{f.academic_year ?? '—'}</td>
+                    <td className="text-sm" style={{ textTransform: 'capitalize' }}>
+                      <span className="badge badge-neutral" style={{ textTransform: 'capitalize' }}>{f.fee_type}</span>
+                    </td>
+                    <td className="text-sm text-muted tabular-nums">{f.academic_year ?? '—'}</td>
                     <td className="num text-sm">₹{Number(f.total_due).toLocaleString()}</td>
-                    <td className="num text-sm" style={{ color: 'var(--sage)' }}>₹{Number(f.amount_paid).toLocaleString()}</td>
-                    <td className="num text-sm" style={{ color: Number(f.balance) > 0 ? 'var(--bordeaux)' : 'var(--sage)' }}>₹{Number(f.balance).toLocaleString()}</td>
+                    <td className="num text-sm" style={{ color: 'var(--success-text)', fontWeight: 600 }}>₹{Number(f.amount_paid).toLocaleString()}</td>
+                    <td className="num text-sm" style={{ color: Number(f.balance) > 0 ? 'var(--danger-text)' : 'var(--success-text)', fontWeight: 600 }}>
+                      ₹{Number(f.balance).toLocaleString()}
+                    </td>
                     <td>
-                      <button className="btn btn-secondary btn-sm" onClick={() => openReceipt(f)}>View receipt</button>
+                      <button className="btn btn-secondary btn-sm" onClick={() => openReceipt(f)}>
+                        🧾 View Receipt
+                      </button>
                     </td>
                     {canWrite && (
-                      <td>
-                        <div style={{ display: 'flex', gap: 8 }}>
+                      <td style={{ textAlign: 'right' }}>
+                        <div style={{ display: 'inline-flex', gap: 6 }}>
                           <button className="btn btn-secondary btn-sm" onClick={() => openEdit(f)}>Edit</button>
                           <button className="btn btn-danger btn-sm" onClick={() => handleDelete(f)}>Delete</button>
                         </div>
@@ -344,13 +457,16 @@ export default function FeesPage() {
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowModal(false) }}>
           <div className="modal">
             <div className="modal-header">
-              <h2 className="modal-title">{editing ? 'Edit fee record' : 'New fee record'}</h2>
-              <button className="modal-close" onClick={() => setShowModal(false)}>×</button>
+              <div>
+                <h2 className="modal-title">{editing ? 'Edit Fee Record' : 'Record Fee Payment'}</h2>
+                <p className="card-subtitle">Allocate fee charges and record cash transaction amounts</p>
+              </div>
+              <button className="modal-close" onClick={() => setShowModal(false)}>✕</button>
             </div>
             {error && <div className="auth-error">{error}</div>}
 
             <div className="form-group">
-              <label className="form-label">Student *</label>
+              <label className="form-label">Student <span className="req">*</span></label>
               <select className="form-select" value={form.student_id ?? ''} onChange={e => { setForm(f => ({ ...f, student_id: e.target.value })); setFormErrors(fe => ({ ...fe, student_id: undefined })) }}>
                 <option value="">Select student</option>
                 {students.map(s => <option key={s.id} value={s.id}>{s.name} — {s.email}</option>)}
@@ -359,46 +475,46 @@ export default function FeesPage() {
             </div>
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Fee type *</label>
+                <label className="form-label">Fee Type <span className="req">*</span></label>
                 <select className="form-select" value={form.fee_type ?? 'tuition'} onChange={e => setForm(f => ({ ...f, fee_type: e.target.value as Fee['fee_type'] }))}>
                   {FEE_TYPES.map(t => <option key={t} value={t} style={{ textTransform: 'capitalize' }}>{t}</option>)}
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label">Academic year</label>
+                <label className="form-label">Academic Year</label>
                 <input className="form-input" placeholder="2025-26" value={form.academic_year ?? ''} onChange={e => setForm(f => ({ ...f, academic_year: e.target.value }))} />
               </div>
             </div>
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Total due (₹) *</label>
+                <label className="form-label">Total Due (₹) <span className="req">*</span></label>
                 <input type="number" className="form-input" value={form.total_due ?? ''} onChange={e => { setForm(f => ({ ...f, total_due: Number(e.target.value) })); setFormErrors(fe => ({ ...fe, total_due: undefined })) }} />
                 {formErrors.total_due && <span className="form-error">{formErrors.total_due}</span>}
               </div>
               <div className="form-group">
-                <label className="form-label">Amount paid (₹)</label>
+                <label className="form-label">Amount Paid (₹)</label>
                 <input type="number" className="form-input" value={form.amount_paid ?? ''} onChange={e => setForm(f => ({ ...f, amount_paid: Number(e.target.value) }))} />
               </div>
             </div>
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Payment date</label>
+                <label className="form-label">Payment Date</label>
                 <input type="date" className="form-input" value={form.payment_date ?? ''} onChange={e => setForm(f => ({ ...f, payment_date: e.target.value }))} />
               </div>
               <div className="form-group">
-                <label className="form-label">Receipt number (auto-generated if blank)</label>
+                <label className="form-label">Receipt Number (Auto-generated if blank)</label>
                 <input className="form-input" placeholder="RCP-YYYYMMDD-XXXX" value={form.receipt_number ?? ''} onChange={e => setForm(f => ({ ...f, receipt_number: e.target.value }))} />
               </div>
             </div>
             <div className="form-group">
-              <label className="form-label">Remarks / waiver reason</label>
-              <textarea className="form-textarea" value={form.remarks ?? ''} onChange={e => setForm(f => ({ ...f, remarks: e.target.value }))} />
+              <label className="form-label">Remarks / Fee Waiver Details</label>
+              <textarea className="form-textarea" placeholder="Optional comments regarding scholarship, concession, or bank reference…" value={form.remarks ?? ''} onChange={e => setForm(f => ({ ...f, remarks: e.target.value }))} />
             </div>
 
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowModal(false)}>Cancel</button>
               <button id="fee-save" className="btn btn-primary" onClick={handleSave} disabled={saving}>
-                {saving ? 'Saving…' : 'Save'}
+                {saving ? 'Saving…' : 'Record Payment'}
               </button>
             </div>
           </div>
@@ -410,12 +526,15 @@ export default function FeesPage() {
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowBulkModal(false) }}>
           <div className="modal">
             <div className="modal-header">
-              <h2 className="modal-title">Bulk add fees by class</h2>
-              <button className="modal-close" onClick={() => setShowBulkModal(false)}>×</button>
+              <div>
+                <h2 className="modal-title">Bulk Fee Allocation by Class</h2>
+                <p className="card-subtitle">Apply a recurring fee invoice to all students enrolled in a class</p>
+              </div>
+              <button className="modal-close" onClick={() => setShowBulkModal(false)}>✕</button>
             </div>
             {bulkError && <div className="auth-error">{bulkError}</div>}
             <div className="form-group">
-              <label className="form-label">Class / section *</label>
+              <label className="form-label">Class / Section <span className="req">*</span></label>
               <select className="form-select" value={bulkForm.section_id} onChange={e => setBulkForm(f => ({ ...f, section_id: e.target.value }))}>
                 <option value="">Select class</option>
                 {classOptions.map(c => (
@@ -427,33 +546,33 @@ export default function FeesPage() {
             </div>
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Fee type *</label>
+                <label className="form-label">Fee Category <span className="req">*</span></label>
                 <select className="form-select" value={bulkForm.fee_type} onChange={e => setBulkForm(f => ({ ...f, fee_type: e.target.value as Fee['fee_type'] }))}>
                   {FEE_TYPES.map(t => <option key={t} value={t} style={{ textTransform: 'capitalize' }}>{t}</option>)}
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label">Academic year</label>
+                <label className="form-label">Academic Year</label>
                 <input className="form-input" placeholder="2025-26" value={bulkForm.academic_year} onChange={e => setBulkForm(f => ({ ...f, academic_year: e.target.value }))} />
               </div>
             </div>
             <div className="form-group">
-              <label className="form-label">Total due (₹) *</label>
+              <label className="form-label">Amount Due per Student (₹) <span className="req">*</span></label>
               <input type="number" className="form-input" value={bulkForm.total_due} onChange={e => setBulkForm(f => ({ ...f, total_due: Number(e.target.value) }))} />
             </div>
             <div className="form-group">
               <label className="form-label">Remarks</label>
-              <textarea className="form-textarea" value={bulkForm.remarks} onChange={e => setBulkForm(f => ({ ...f, remarks: e.target.value }))} />
+              <textarea className="form-textarea" placeholder="Batch fee notice details…" value={bulkForm.remarks} onChange={e => setBulkForm(f => ({ ...f, remarks: e.target.value }))} />
             </div>
             <p className="text-sm text-muted" style={{ marginTop: 12 }}>
               {selectedClass
-                ? `Will create a ₹${Number(bulkForm.total_due || 0).toLocaleString()} fee for ${selectedClass.student_count} active students — each with ₹0 paid.`
+                ? `Will create a ₹${Number(bulkForm.total_due || 0).toLocaleString()} fee invoice for ${selectedClass.student_count} active students with ₹0 initial paid amount.`
                 : 'Select a class to add the same fee for every active student in it.'}
             </p>
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowBulkModal(false)}>Cancel</button>
               <button id="fee-bulk-save" className="btn btn-primary" onClick={handleBulkSave} disabled={bulkSaving || !bulkForm.section_id}>
-                {bulkSaving ? 'Adding…' : 'Add for all students'}
+                {bulkSaving ? 'Adding…' : 'Allocate for All Students'}
               </button>
             </div>
           </div>
@@ -463,45 +582,50 @@ export default function FeesPage() {
       {/* Receipt modal */}
       {showReceipt && receiptFee && (
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowReceipt(false) }}>
-          <div className="modal" style={{ maxWidth: 480 }}>
+          <div className="modal" style={{ maxWidth: 500 }}>
             <div className="modal-header">
-              <h2 className="modal-title">Fee receipt</h2>
-              <button className="modal-close" onClick={() => setShowReceipt(false)}>×</button>
-            </div>
-            <div style={{ marginBottom: 16 }}>
-              <button className="btn btn-secondary btn-sm" onClick={() => window.print()}>Print / save as PDF</button>
-            </div>
-            <div style={{ border: '1px solid var(--line)', borderRadius: 'var(--radius)', padding: 24 }}>
-              <div style={{ textAlign: 'center', marginBottom: 20 }}>
-                <div style={{ fontFamily: 'var(--font-body)', fontSize: 'var(--text-xs)', fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase' }}>College ERP</div>
-                <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--text-lg)', fontWeight: 300, marginTop: 4 }}>Fee Receipt</div>
+              <div>
+                <h2 className="modal-title">Official Fee Receipt</h2>
+                <p className="card-subtitle">Verified transaction record</p>
               </div>
-              <hr style={{ border: 'none', borderTop: '1px solid var(--line)', margin: '0 0 16px 0' }} />
+              <button className="modal-close" onClick={() => setShowReceipt(false)}>✕</button>
+            </div>
+            <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'flex-end' }}>
+              <button className="btn btn-secondary btn-sm" onClick={() => window.print()}>
+                🖨️ Print / Save as PDF
+              </button>
+            </div>
+            <div style={{ border: '1px solid var(--border-color)', borderRadius: 'var(--radius)', padding: 24, background: 'var(--slate-50)' }}>
+              <div style={{ textAlign: 'center', marginBottom: 20 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--primary)' }}>College ERP Cloud</div>
+                <div style={{ fontSize: 18, fontWeight: 700, marginTop: 4, color: 'var(--slate-900)' }}>Fee Payment Receipt</div>
+              </div>
+              <hr style={{ border: 'none', borderTop: '1px solid var(--border-color)', margin: '0 0 16px 0' }} />
               <table style={{ width: '100%', fontSize: 'var(--text-sm)', borderCollapse: 'collapse' }}>
                 <tbody>
                   {[
                     ['Receipt No.', receiptFee.receipt_number ?? '—'],
-                    ['Student', receiptFee.students?.name ?? '—'],
+                    ['Student Name', receiptFee.students?.name ?? '—'],
                     ['Email', receiptFee.students?.email ?? '—'],
-                    ['Fee type', receiptFee.fee_type],
-                    ['Academic year', receiptFee.academic_year ?? '—'],
-                    ['Total due', `₹${Number(receiptFee.total_due).toLocaleString()}`],
-                    ['Amount paid', `₹${Number(receiptFee.amount_paid).toLocaleString()}`],
-                    ['Balance', `₹${Number(receiptFee.balance).toLocaleString()}`],
-                    ['Payment date', receiptFee.payment_date ?? '—'],
-                    ['Payment mode', receiptFee.payment_mode],
+                    ['Fee Category', receiptFee.fee_type],
+                    ['Academic Year', receiptFee.academic_year ?? '—'],
+                    ['Total Invoiced', `₹${Number(receiptFee.total_due).toLocaleString()}`],
+                    ['Amount Paid', `₹${Number(receiptFee.amount_paid).toLocaleString()}`],
+                    ['Balance Due', `₹${Number(receiptFee.balance).toLocaleString()}`],
+                    ['Payment Date', receiptFee.payment_date ?? '—'],
+                    ['Payment Mode', receiptFee.payment_mode],
                     ['Remarks', receiptFee.remarks ?? '—'],
                   ].map(([label, value]) => (
-                    <tr key={label}>
-                      <td style={{ padding: '6px 0', color: 'var(--ink-muted)', width: '40%' }}>{label}</td>
-                      <td style={{ padding: '6px 0', fontWeight: label === 'Amount paid' ? 600 : 400, textTransform: label === 'Fee type' || label === 'Payment mode' ? 'capitalize' : 'none', color: label === 'Balance' && Number(receiptFee.balance) > 0 ? 'var(--bordeaux)' : 'inherit' }}>{value}</td>
+                    <tr key={label} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                      <td style={{ padding: '8px 0', color: 'var(--slate-500)', width: '40%' }}>{label}</td>
+                      <td style={{ padding: '8px 0', fontWeight: label === 'Amount Paid' ? 700 : 500, textTransform: label === 'Fee Category' || label === 'Payment Mode' ? 'capitalize' : 'none', color: label === 'Balance Due' && Number(receiptFee.balance) > 0 ? 'var(--danger-text)' : 'inherit' }}>{value}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
             <div className="modal-footer">
-              <button className="btn btn-primary" onClick={() => setShowReceipt(false)}>Close</button>
+              <button className="btn btn-primary" onClick={() => setShowReceipt(false)}>Close Receipt</button>
             </div>
           </div>
         </div>

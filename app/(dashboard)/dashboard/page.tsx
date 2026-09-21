@@ -64,71 +64,115 @@ export default function DashboardPage() {
     setDataLoading(false)
   }
 
-  // Show page shell immediately; let data sections render progressively
   if (loading) {
-    return <div className="loading">Loading dashboard…</div>
+    return (
+      <div className="loading">
+        <div className="loading-spinner" />
+        <span>Loading dashboard…</span>
+      </div>
+    )
   }
 
   return (
     <>
       <PageHeader
         title="Dashboard"
-        subtitle={role ? `Welcome back — ${role.replace('_', ' ')} view` : ''}
+        subtitle={role ? `Welcome back — ${role.replace('_', ' ')} view` : 'Campus Overview'}
+        icon="📊"
+        accent="blue"
       />
 
       {/* Principal / Super Admin — full stats */}
       {(role === 'principal' || role === 'super_admin') && structure && (
         <>
-          <div className="stats-grid" style={{ marginBottom: 32 }}>
-            <div className="stat-cell">
+          <div className="stats-grid">
+            <div className="stat-card">
+              <div className="stat-card-top">
+                <span className="stat-label">Active Students</span>
+                <div className="stat-icon-chip" style={{ background: 'var(--chip-blue-bg)', color: 'var(--chip-blue-text)' }}>
+                  👨‍🎓
+                </div>
+              </div>
               <div className="stat-value">{structure.active_students}</div>
-              <div className="stat-label">Active students</div>
             </div>
-            <div className="stat-cell">
+
+            <div className="stat-card">
+              <div className="stat-card-top">
+                <span className="stat-label">Faculty Members</span>
+                <div className="stat-icon-chip" style={{ background: 'var(--chip-indigo-bg)', color: 'var(--chip-indigo-text)' }}>
+                  👨‍🏫
+                </div>
+              </div>
               <div className="stat-value">{structure.active_faculty}</div>
-              <div className="stat-label">Faculty members</div>
             </div>
-            <div className="stat-cell">
+
+            <div className="stat-card">
+              <div className="stat-card-top">
+                <span className="stat-label">Staff Members</span>
+                <div className="stat-icon-chip" style={{ background: 'var(--chip-sky-bg)', color: 'var(--chip-sky-text)' }}>
+                  👥
+                </div>
+              </div>
               <div className="stat-value">{structure.active_staff}</div>
-              <div className="stat-label">Staff members</div>
             </div>
-            <div className="stat-cell">
+
+            <div className="stat-card">
+              <div className="stat-card-top">
+                <span className="stat-label">Departments</span>
+                <div className="stat-icon-chip" style={{ background: 'var(--chip-violet-bg)', color: 'var(--chip-violet-text)' }}>
+                  🏛️
+                </div>
+              </div>
               <div className="stat-value">{structure.department_count}</div>
-              <div className="stat-label">Departments</div>
             </div>
-            <div className="stat-cell">
+
+            <div className="stat-card">
+              <div className="stat-card-top">
+                <span className="stat-label">Courses</span>
+                <div className="stat-icon-chip" style={{ background: 'var(--chip-emerald-bg)', color: 'var(--chip-emerald-text)' }}>
+                  📚
+                </div>
+              </div>
               <div className="stat-value">{structure.course_count}</div>
-              <div className="stat-label">Courses</div>
             </div>
-            <div className="stat-cell">
+
+            <div className="stat-card">
+              <div className="stat-card-top">
+                <span className="stat-label">Sections</span>
+                <div className="stat-icon-chip" style={{ background: 'var(--chip-amber-bg)', color: 'var(--chip-amber-text)' }}>
+                  🗂️
+                </div>
+              </div>
               <div className="stat-value">{structure.section_count}</div>
-              <div className="stat-label">Sections</div>
             </div>
           </div>
 
           {role === 'principal' && feeSummary && (
-            <div className="panel" style={{ marginBottom: 24 }}>
+            <div className="panel" style={{ marginBottom: 28 }}>
               <div className="panel-header">
-                <h2 className="panel-title">Fee overview</h2>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(160px,1fr))', gap: 24 }}>
                 <div>
-                  <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--text-xl)', fontWeight: 300 }}>
+                  <h2 className="panel-title">Institutional Fee Overview</h2>
+                  <p className="card-subtitle">Real-time aggregate collection and outstanding ledger</p>
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 20 }}>
+                <div style={{ padding: '16px', background: 'var(--slate-50)', borderRadius: 'var(--radius)', border: '1px solid var(--border-color)' }}>
+                  <div className="stat-label" style={{ marginBottom: 6 }}>Total Collected</div>
+                  <div className="stat-value" style={{ color: 'var(--success-text)', fontSize: '24px' }}>
                     ₹{Number(feeSummary.total_paid ?? 0).toLocaleString()}
                   </div>
-                  <div className="stat-label">Total collected</div>
                 </div>
-                <div>
-                  <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--text-xl)', fontWeight: 300, color: 'var(--bordeaux)' }}>
+                <div style={{ padding: '16px', background: 'var(--slate-50)', borderRadius: 'var(--radius)', border: '1px solid var(--border-color)' }}>
+                  <div className="stat-label" style={{ marginBottom: 6 }}>Outstanding Balance</div>
+                  <div className="stat-value" style={{ color: 'var(--danger-text)', fontSize: '24px' }}>
                     ₹{Number(feeSummary.total_balance ?? 0).toLocaleString()}
                   </div>
-                  <div className="stat-label">Outstanding balance</div>
                 </div>
-                <div>
-                  <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--text-xl)', fontWeight: 300, color: 'var(--bordeaux)' }}>
+                <div style={{ padding: '16px', background: 'var(--slate-50)', borderRadius: 'var(--radius)', border: '1px solid var(--border-color)' }}>
+                  <div className="stat-label" style={{ marginBottom: 6 }}>Fee Defaulters</div>
+                  <div className="stat-value" style={{ color: 'var(--warning-text)', fontSize: '24px' }}>
                     {feeSummary.defaulter_count ?? 0}
                   </div>
-                  <div className="stat-label">Fee defaulters</div>
                 </div>
               </div>
             </div>
@@ -138,61 +182,83 @@ export default function DashboardPage() {
 
       {/* Student dashboard */}
       {role === 'student' && studentStats && (
-        <div className="stats-grid" style={{ marginBottom: 32 }}>
-          <div className="stat-cell">
+        <div className="stats-grid">
+          <div className="stat-card">
+            <div className="stat-card-top">
+              <span className="stat-label">Overall Attendance</span>
+              <div className="stat-icon-chip" style={{ background: 'var(--chip-emerald-bg)', color: 'var(--chip-emerald-text)' }}>
+                📅
+              </div>
+            </div>
             <div className="stat-value">{studentStats.attendance_pct ?? '—'}%</div>
-            <div className="stat-label">Attendance</div>
           </div>
-          <div className="stat-cell">
-            <div className="stat-value" style={{ color: studentStats.total_balance && studentStats.total_balance > 0 ? 'var(--bordeaux)' : 'var(--sage)' }}>
+          <div className="stat-card">
+            <div className="stat-card-top">
+              <span className="stat-label">Fee Balance Due</span>
+              <div className="stat-icon-chip" style={{ background: 'var(--chip-orange-bg)', color: 'var(--chip-orange-text)' }}>
+                💳
+              </div>
+            </div>
+            <div
+              className="stat-value"
+              style={{
+                color: studentStats.total_balance && studentStats.total_balance > 0 ? 'var(--danger)' : 'var(--success)',
+              }}
+            >
               ₹{Number(studentStats.total_balance ?? 0).toLocaleString()}
             </div>
-            <div className="stat-label">Fee balance due</div>
           </div>
         </div>
       )}
 
       {/* Faculty dashboard */}
       {role === 'faculty' && (
-        <div className="panel" style={{ marginBottom: 24 }}>
+        <div className="panel" style={{ marginBottom: 28 }}>
+          <div className="panel-header">
+            <h2 className="panel-title">Faculty Workspace</h2>
+          </div>
           <p className="text-muted text-sm">
-            Your attendance and grade summaries are available in the Attendance and Exams modules.
+            Your assigned classes, attendance registers, and grade submission sheets are accessible via the Attendance, Timetable, and Exams modules in the navigation.
           </p>
         </div>
       )}
 
       {/* Recent notices */}
-      {recentNotices.length > 0 && (
-        <div className="panel">
-          <div className="panel-header">
-            <h2 className="panel-title">Recent notices</h2>
+      <div className="panel">
+        <div className="panel-header">
+          <div>
+            <h2 className="panel-title">Recent Institutional Notices</h2>
+            <p className="card-subtitle">Official announcements from the administration</p>
           </div>
+        </div>
+
+        {recentNotices.length > 0 ? (
           <div className="table-wrapper">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Title</th>
-                  <th>Date</th>
+                  <th>Notice Subject</th>
+                  <th style={{ width: 140 }}>Post Date</th>
                 </tr>
               </thead>
               <tbody>
                 {recentNotices.map(notice => (
                   <tr key={notice.id}>
-                    <td>{notice.title}</td>
-                    <td className="text-muted text-sm">{notice.post_date}</td>
+                    <td style={{ fontWeight: 500, color: 'var(--slate-900)' }}>{notice.title}</td>
+                    <td className="text-muted text-sm tabular-nums">{notice.post_date}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
-      )}
-
-      {recentNotices.length === 0 && (
-        <div className="panel">
-          <div className="empty-state">No recent notices.</div>
-        </div>
-      )}
+        ) : (
+          <div className="empty-state">
+            <div className="empty-state-icon">📢</div>
+            <div className="empty-state-title">No notices posted</div>
+            <div className="empty-state-desc">New campus announcements will appear here when published.</div>
+          </div>
+        )}
+      </div>
     </>
   )
 }

@@ -7,7 +7,9 @@ import PageHeader from '@/components/layout/PageHeader'
 import type { Transport, Student } from '@/lib/types/database.types'
 
 const STATUS_CLASS: Record<string, string> = {
-  active: 'status-green', requested: 'status-brass', inactive: 'status-muted',
+  active: 'badge-success',
+  requested: 'badge-warning',
+  inactive: 'badge-neutral',
 }
 
 interface FormErrors { route_name?: string }
@@ -88,7 +90,6 @@ export default function TransportPage() {
 
   const canWrite = role === 'principal' || role === 'super_admin'
 
-  // Route summary: deduplicated routes with vehicle/driver
   const routeMap = new Map<string, { vehicle: string | null; driver: string | null; count: number }>()
   records.forEach(r => {
     const existing = routeMap.get(r.route_name)
@@ -99,23 +100,32 @@ export default function TransportPage() {
 
   const filtered = records.filter(r => filterStatus === 'all' || r.status === filterStatus)
 
-  if (loading) return <div className="loading">Loading transport…</div>
+  if (loading) {
+    return (
+      <div className="loading">
+        <div className="loading-spinner" />
+        <span>Loading transport logistics…</span>
+      </div>
+    )
+  }
 
   return (
     <>
       <PageHeader
-        title="Transport"
-        subtitle="Route and vehicle assignments (static records — no live GPS)"
+        title="Campus Transport"
+        subtitle="Manage fleet routes, boarding pickup points, and student vehicle assignments"
+        icon="🚌"
+        accent="yellow"
         action={
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 10 }}>
             {role === 'student' && (
               <button id="transport-request" className="btn btn-secondary" onClick={() => { setEditing(null); setForm({ status: 'requested' }); setFormErrors({}); setShowModal(true); setError(null) }}>
-                Request route change
+                <span>+</span> Request Route Change
               </button>
             )}
             {canWrite && (
               <button id="transport-new" className="btn btn-primary" onClick={() => { setEditing(null); setForm({ status: 'active' }); setFormErrors({}); setShowModal(true); setError(null) }}>
-                Assign route
+                <span>+</span> Assign Route
               </button>
             )}
           </div>
@@ -125,24 +135,29 @@ export default function TransportPage() {
       {/* Route summary panel */}
       {routeSummary.length > 0 && role !== 'student' && (
         <div className="panel" style={{ marginBottom: 24 }}>
-          <div className="panel-header"><h2 className="panel-title">Routes</h2></div>
+          <div className="panel-header">
+            <div>
+              <h2 className="panel-title">Active Fleet Routes</h2>
+              <p className="card-subtitle">Vehicles and assigned passenger rosters</p>
+            </div>
+          </div>
           <div className="table-wrapper">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Route</th>
-                  <th>Vehicle</th>
-                  <th>Driver</th>
-                  <th className="num">Assigned students</th>
+                  <th>Bus Route</th>
+                  <th>Vehicle Number</th>
+                  <th>Driver Name</th>
+                  <th className="num">Allocated Students</th>
                 </tr>
               </thead>
               <tbody>
                 {routeSummary.map(([route, info]) => (
                   <tr key={route}>
-                    <td style={{ fontWeight: 500 }}>{route}</td>
-                    <td className="text-sm text-muted">{info.vehicle ?? '—'}</td>
+                    <td style={{ fontWeight: 600, color: 'var(--slate-900)' }}>{route}</td>
+                    <td className="text-sm font-semibold text-muted">{info.vehicle ?? '—'}</td>
                     <td className="text-sm text-muted">{info.driver ?? '—'}</td>
-                    <td className="num">{info.count}</td>
+                    <td className="num tabular-nums font-semibold" style={{ color: 'var(--primary)' }}>{info.count}</td>
                   </tr>
                 ))}
               </tbody>
@@ -155,46 +170,57 @@ export default function TransportPage() {
       {role !== 'student' && (
         <div className="toolbar">
           <div className="toolbar-left">
-            <select className="form-select" style={{ width: 160 }} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
-              <option value="all">All statuses</option>
-              <option value="active">Active</option>
-              <option value="requested">Requested</option>
+            <select className="form-select" style={{ width: 170 }} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
+              <option value="all">All Statuses</option>
+              <option value="active">Active Pass</option>
+              <option value="requested">Pending Request</option>
               <option value="inactive">Inactive</option>
             </select>
           </div>
-          <div className="text-sm text-muted">{filtered.length} assignment{filtered.length !== 1 ? 's' : ''}</div>
+          <div className="text-sm text-muted font-semibold">{filtered.length} passenger{filtered.length !== 1 ? 's' : ''}</div>
         </div>
       )}
 
       <div className="panel">
         <div className="table-wrapper">
           {filtered.length === 0 ? (
-            <div className="empty-state">No transport assignments found.</div>
+            <div className="empty-state">
+              <div className="empty-state-icon">🚌</div>
+              <div className="empty-state-title">No transport assignments found</div>
+              <div className="empty-state-desc">Assign a student to a route or adjust your search filters.</div>
+            </div>
           ) : (
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Student</th>
-                  <th>Route</th>
-                  <th>Pickup point</th>
-                  <th>Vehicle</th>
-                  <th>Driver</th>
-                  <th>Status</th>
-                  {canWrite && <th>Actions</th>}
+                  <th>Student Name</th>
+                  <th>Assigned Route</th>
+                  <th>Pickup Point / Stop</th>
+                  <th>Vehicle No.</th>
+                  <th>Driver Contact</th>
+                  <th>Pass Status</th>
+                  {canWrite && <th style={{ textAlign: 'right' }}>Actions</th>}
                 </tr>
               </thead>
               <tbody>
                 {filtered.map(r => (
                   <tr key={r.id}>
-                    <td style={{ fontWeight: 500 }}>{(r as any).students?.name ?? '—'}</td>
-                    <td className="text-sm">{r.route_name}</td>
-                    <td className="text-sm">{r.pickup_point ?? '—'}</td>
-                    <td className="text-sm text-muted">{r.vehicle_number ?? '—'}</td>
+                    <td>
+                      <div style={{ fontWeight: 600, color: 'var(--slate-900)' }}>{(r as any).students?.name ?? '—'}</div>
+                      <div className="text-xs text-muted">{(r as any).students?.email ?? ''}</div>
+                    </td>
+                    <td className="text-sm font-semibold">{r.route_name}</td>
+                    <td className="text-sm text-muted">{r.pickup_point ?? '—'}</td>
+                    <td className="text-sm text-muted tabular-nums">{r.vehicle_number ?? '—'}</td>
                     <td className="text-sm text-muted">{r.driver_name ?? '—'}</td>
-                    <td><span className={`status ${STATUS_CLASS[r.status] ?? 'status-muted'}`}>{r.status}</span></td>
+                    <td>
+                      <span className={`badge ${STATUS_CLASS[r.status] ?? 'badge-neutral'}`} style={{ textTransform: 'capitalize' }}>
+                        {r.status}
+                      </span>
+                    </td>
                     {canWrite && (
-                      <td>
-                        <div style={{ display: 'flex', gap: 8 }}>
+                      <td style={{ textAlign: 'right' }}>
+                        <div style={{ display: 'inline-flex', gap: 6 }}>
                           <button className="btn btn-secondary btn-sm" onClick={() => { setEditing(r); setForm({ ...r }); setFormErrors({}); setShowModal(true); setError(null) }}>Edit</button>
                           <button className="btn btn-danger btn-sm" onClick={() => handleDelete(r)}>Delete</button>
                         </div>
@@ -212,13 +238,18 @@ export default function TransportPage() {
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowModal(false) }}>
           <div className="modal">
             <div className="modal-header">
-              <h2 className="modal-title">{editing ? 'Edit assignment' : role === 'student' ? 'Route change request' : 'Assign route'}</h2>
-              <button className="modal-close" onClick={() => setShowModal(false)}>×</button>
+              <div>
+                <h2 className="modal-title">
+                  {editing ? 'Edit Transport Assignment' : role === 'student' ? 'Request Bus Route Change' : 'Assign Bus Route'}
+                </h2>
+                <p className="card-subtitle">Select route details and pickup landmark</p>
+              </div>
+              <button className="modal-close" onClick={() => setShowModal(false)}>✕</button>
             </div>
             {error && <div className="auth-error">{error}</div>}
             {role !== 'student' && (
               <div className="form-group">
-                <label className="form-label">Student *</label>
+                <label className="form-label">Student <span className="req">*</span></label>
                 <select className="form-select" value={form.student_id ?? ''} onChange={e => setForm(f => ({ ...f, student_id: e.target.value }))}>
                   <option value="">Select student</option>
                   {students.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -226,33 +257,40 @@ export default function TransportPage() {
               </div>
             )}
             <div className="form-group">
-              <label className="form-label">Route name *</label>
-              <input className="form-input" value={form.route_name ?? ''} onChange={e => { setForm(f => ({ ...f, route_name: e.target.value })); setFormErrors(fe => ({ ...fe, route_name: undefined })) }} />
+              <label className="form-label">Route Name / Line <span className="req">*</span></label>
+              <input
+                className="form-input"
+                placeholder="e.g. Route 4 — Central Station to Campus"
+                value={form.route_name ?? ''}
+                onChange={e => { setForm(f => ({ ...f, route_name: e.target.value })); setFormErrors(fe => ({ ...fe, route_name: undefined })) }}
+              />
               {formErrors.route_name && <span className="form-error">{formErrors.route_name}</span>}
             </div>
             <div className="form-group">
-              <label className="form-label">Pickup point</label>
-              <input className="form-input" value={form.pickup_point ?? ''} onChange={e => setForm(f => ({ ...f, pickup_point: e.target.value }))} />
+              <label className="form-label">Pickup Point / Boarding Landmark</label>
+              <input className="form-input" placeholder="e.g. City Mall Bus Stop" value={form.pickup_point ?? ''} onChange={e => setForm(f => ({ ...f, pickup_point: e.target.value }))} />
             </div>
             {canWrite && (
               <>
                 <div className="form-row">
-                  <div className="form-group"><label className="form-label">Vehicle number</label><input className="form-input" value={form.vehicle_number ?? ''} onChange={e => setForm(f => ({ ...f, vehicle_number: e.target.value }))} /></div>
-                  <div className="form-group"><label className="form-label">Driver name</label><input className="form-input" value={form.driver_name ?? ''} onChange={e => setForm(f => ({ ...f, driver_name: e.target.value }))} /></div>
+                  <div className="form-group"><label className="form-label">Vehicle Registration No.</label><input className="form-input" placeholder="e.g. KA-01-AB-1234" value={form.vehicle_number ?? ''} onChange={e => setForm(f => ({ ...f, vehicle_number: e.target.value }))} /></div>
+                  <div className="form-group"><label className="form-label">Driver Name</label><input className="form-input" placeholder="e.g. Ramesh Kumar" value={form.driver_name ?? ''} onChange={e => setForm(f => ({ ...f, driver_name: e.target.value }))} /></div>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Status</label>
+                  <label className="form-label">Pass Status</label>
                   <select className="form-select" value={form.status ?? 'active'} onChange={e => setForm(f => ({ ...f, status: e.target.value as Transport['status'] }))}>
-                    <option value="active">Active</option>
+                    <option value="active">Active Pass</option>
                     <option value="inactive">Inactive</option>
-                    <option value="requested">Requested</option>
+                    <option value="requested">Pending Approval</option>
                   </select>
                 </div>
               </>
             )}
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowModal(false)}>Cancel</button>
-              <button id="transport-save" className="btn btn-primary" onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+              <button id="transport-save" className="btn btn-primary" onClick={handleSave} disabled={saving}>
+                {saving ? 'Saving…' : 'Save Assignment'}
+              </button>
             </div>
           </div>
         </div>

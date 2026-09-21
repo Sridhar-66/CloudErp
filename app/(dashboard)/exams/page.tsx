@@ -151,86 +151,122 @@ export default function ExamsPage() {
     return true
   })
 
-  // Grade card records (all records for selected student)
   const gradeCardRecords = gradeCardStudent
     ? records.filter(r => r.student_id === gradeCardStudent.id)
     : []
 
-  if (loading) return <div className="loading">Loading exams…</div>
+  if (loading) {
+    return (
+      <div className="loading">
+        <div className="loading-spinner" />
+        <span>Loading examination records…</span>
+      </div>
+    )
+  }
 
   return (
     <>
       <PageHeader
-        title="Exams & Grades"
-        subtitle="Examination results and grade records"
+        title="Examinations & Grades"
+        subtitle="Manage semester assessments, midterm results, and student academic transcripts"
+        icon="📝"
+        accent="rose"
         action={canWrite && role !== 'principal' ? (
-          <button id="exam-new" className="btn btn-primary" onClick={openNew}>Add grade</button>
+          <button id="exam-new" className="btn btn-primary" onClick={openNew}>
+            <span>+</span> Record Student Grade
+          </button>
         ) : undefined}
       />
 
       {/* Filters */}
       <div className="toolbar">
         <div className="toolbar-left">
-          <select className="form-select" style={{ width: 180 }} value={filterSubject} onChange={e => setFilterSubject(e.target.value)}>
-            <option value="">All subjects</option>
+          <select className="form-select" style={{ width: 190 }} value={filterSubject} onChange={e => setFilterSubject(e.target.value)}>
+            <option value="">All Subjects</option>
             {subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
-          <select className="form-select" style={{ width: 150 }} value={filterType} onChange={e => setFilterType(e.target.value)}>
-            <option value="">All exam types</option>
+          <select className="form-select" style={{ width: 170 }} value={filterType} onChange={e => setFilterType(e.target.value)}>
+            <option value="">All Exam Types</option>
             {EXAM_TYPES.map(t => <option key={t} value={t} style={{ textTransform: 'capitalize' }}>{t}</option>)}
           </select>
           {(filterSubject || filterType) && (
-            <button className="btn btn-secondary btn-sm" onClick={() => { setFilterSubject(''); setFilterType('') }}>Clear</button>
+            <button className="btn btn-secondary btn-sm" onClick={() => { setFilterSubject(''); setFilterType('') }}>Clear Filters</button>
           )}
         </div>
-        <div className="text-sm text-muted">{filtered.length} record{filtered.length !== 1 ? 's' : ''}</div>
+        <div className="text-sm text-muted font-semibold">{filtered.length} grade entry{filtered.length !== 1 ? 'ies' : ''}</div>
       </div>
 
       <div className="panel">
         <div className="table-wrapper">
           {filtered.length === 0 ? (
-            <div className="empty-state">No exam records found.</div>
+            <div className="empty-state">
+              <div className="empty-state-icon">📝</div>
+              <div className="empty-state-title">No examination records found</div>
+              <div className="empty-state-desc">Enter a new grade entry or adjust your filters above.</div>
+            </div>
           ) : (
             <table className="data-table">
               <thead>
                 <tr>
-                  {role !== 'student' && <th>Student</th>}
+                  {role !== 'student' && <th>Student Name</th>}
                   <th>Subject</th>
-                  <th>Exam type</th>
-                  <th>Date</th>
+                  <th>Exam Type</th>
+                  <th>Assessment Date</th>
                   <th className="num">Marks</th>
                   <th className="num">Max</th>
                   <th className="num">%</th>
                   <th>Grade</th>
-                  {canWrite && role !== 'principal' && <th>Actions</th>}
+                  {canWrite && role !== 'principal' && <th style={{ textAlign: 'right' }}>Actions</th>}
                 </tr>
               </thead>
               <tbody>
                 {filtered.map(r => {
                   const pct = Math.round((r.marks_obtained / r.max_marks) * 100)
+                  const grade = r.grade ?? computeGrade(r.marks_obtained, r.max_marks)
+                  let gradeBadgeClass = 'badge-success'
+                  if (grade === 'F') gradeBadgeClass = 'badge-danger'
+                  else if (grade === 'C' || grade === 'B') gradeBadgeClass = 'badge-warning'
+
                   return (
                     <tr key={r.id}>
                       {role !== 'student' && (
                         <td>
                           <button
-                            style={{ background: 'none', border: 'none', cursor: 'pointer', fontWeight: 500, color: 'var(--ink)', fontFamily: 'var(--font-body)', fontSize: 'var(--text-sm)', padding: 0, textAlign: 'left' }}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              cursor: 'pointer',
+                              fontWeight: 600,
+                              color: 'var(--primary)',
+                              fontSize: '13.5px',
+                              padding: 0,
+                              textAlign: 'left',
+                            }}
                             onClick={() => openGradeCard(r.student_id)}
-                            title="View grade card"
+                            title="View complete grade card"
                           >
                             {(r as any).students?.name ?? '—'}
                           </button>
                         </td>
                       )}
                       <td className="text-sm">{(r as any).subjects?.name ?? '—'}</td>
-                      <td className="text-sm" style={{ textTransform: 'capitalize' }}>{r.exam_type}</td>
-                      <td className="text-sm text-muted">{r.exam_date ?? '—'}</td>
-                      <td className="num">{r.marks_obtained}</td>
-                      <td className="num text-muted">{r.max_marks}</td>
-                      <td className="num" style={{ color: pct < 40 ? 'var(--bordeaux)' : pct >= 70 ? 'var(--sage)' : 'inherit' }}>{pct}%</td>
-                      <td style={{ fontWeight: 600, color: r.grade === 'F' ? 'var(--bordeaux)' : 'var(--sage)' }}>{r.grade ?? computeGrade(r.marks_obtained, r.max_marks)}</td>
+                      <td className="text-sm">
+                        <span className="badge badge-neutral" style={{ textTransform: 'capitalize' }}>
+                          {r.exam_type}
+                        </span>
+                      </td>
+                      <td className="text-sm text-muted tabular-nums">{r.exam_date ?? '—'}</td>
+                      <td className="num tabular-nums" style={{ fontWeight: 600 }}>{r.marks_obtained}</td>
+                      <td className="num text-muted tabular-nums">{r.max_marks}</td>
+                      <td className="num tabular-nums" style={{ color: pct < 40 ? 'var(--danger-text)' : pct >= 75 ? 'var(--success-text)' : 'inherit', fontWeight: 600 }}>
+                        {pct}%
+                      </td>
+                      <td>
+                        <span className={`badge ${gradeBadgeClass}`}>{grade}</span>
+                      </td>
                       {canWrite && role !== 'principal' && (
-                        <td>
-                          <div style={{ display: 'flex', gap: 8 }}>
+                        <td style={{ textAlign: 'right' }}>
+                          <div style={{ display: 'inline-flex', gap: 6 }}>
                             <button className="btn btn-secondary btn-sm" onClick={() => openEdit(r)}>Edit</button>
                             <button className="btn btn-danger btn-sm" onClick={() => handleDelete(r)}>Delete</button>
                           </div>
@@ -250,13 +286,16 @@ export default function ExamsPage() {
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowModal(false) }}>
           <div className="modal">
             <div className="modal-header">
-              <h2 className="modal-title">{editing ? 'Edit grade' : 'Add grade'}</h2>
-              <button className="modal-close" onClick={() => setShowModal(false)}>×</button>
+              <div>
+                <h2 className="modal-title">{editing ? 'Edit Student Grade' : 'Record Assessment Grade'}</h2>
+                <p className="card-subtitle">Enter student score and performance metrics</p>
+              </div>
+              <button className="modal-close" onClick={() => setShowModal(false)}>✕</button>
             </div>
             {error && <div className="auth-error">{error}</div>}
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Student *</label>
+                <label className="form-label">Student <span className="req">*</span></label>
                 <select className="form-select" value={form.student_id ?? ''} onChange={e => { setForm(f => ({ ...f, student_id: e.target.value })); setFormErrors(fe => ({ ...fe, student_id: undefined })) }}>
                   <option value="">Select student</option>
                   {students.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -273,47 +312,45 @@ export default function ExamsPage() {
             </div>
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Exam type *</label>
+                <label className="form-label">Exam Type <span className="req">*</span></label>
                 <select className="form-select" value={form.exam_type ?? 'midterm'} onChange={e => setForm(f => ({ ...f, exam_type: e.target.value as Exam['exam_type'] }))}>
                   {EXAM_TYPES.map(t => <option key={t} value={t} style={{ textTransform: 'capitalize' }}>{t}</option>)}
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label">Exam date</label>
+                <label className="form-label">Assessment Date</label>
                 <input type="date" className="form-input" value={form.exam_date ?? ''} onChange={e => setForm(f => ({ ...f, exam_date: e.target.value }))} />
               </div>
             </div>
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Marks obtained *</label>
+                <label className="form-label">Marks Obtained <span className="req">*</span></label>
                 <input type="number" className="form-input" value={form.marks_obtained ?? ''} onChange={e => { setForm(f => ({ ...f, marks_obtained: Number(e.target.value) })); setFormErrors(fe => ({ ...fe, marks: undefined })) }} />
                 {formErrors.marks && <span className="form-error">{formErrors.marks}</span>}
               </div>
               <div className="form-group">
-                <label className="form-label">Max marks</label>
+                <label className="form-label">Maximum Marks</label>
                 <input type="number" className="form-input" value={form.max_marks ?? 100} onChange={e => setForm(f => ({ ...f, max_marks: Number(e.target.value) }))} />
               </div>
             </div>
             {form.marks_obtained !== undefined && form.max_marks !== undefined && (
-              <div className="text-sm text-muted" style={{ marginBottom: 16 }}>
-                Auto-grade: <strong>{computeGrade(Number(form.marks_obtained), Number(form.max_marks))}</strong>
+              <div style={{ padding: '8px 12px', background: 'var(--slate-50)', borderRadius: 'var(--radius)', border: '1px solid var(--border-color)', marginBottom: 16, fontSize: '13px', color: 'var(--slate-600)' }}>
+                Computed Grade: <strong style={{ color: 'var(--primary)' }}>{computeGrade(Number(form.marks_obtained), Number(form.max_marks))}</strong>
                 {' '}({Math.round((Number(form.marks_obtained) / Number(form.max_marks)) * 100)}%)
               </div>
             )}
-            <div className="form-row">
-              <div className="form-group">
-                <label className="form-label">Grade override (leave blank to auto-compute)</label>
-                <input className="form-input" placeholder="e.g. A+" value={form.grade ?? ''} onChange={e => setForm(f => ({ ...f, grade: e.target.value }))} />
-              </div>
+            <div className="form-group">
+              <label className="form-label">Grade Override (Optional)</label>
+              <input className="form-input" placeholder="Leave blank to use computed grade" value={form.grade ?? ''} onChange={e => setForm(f => ({ ...f, grade: e.target.value }))} />
             </div>
             <div className="form-group">
-              <label className="form-label">Remarks</label>
-              <textarea className="form-textarea" value={form.remarks ?? ''} onChange={e => setForm(f => ({ ...f, remarks: e.target.value }))} />
+              <label className="form-label">Remarks / Evaluator Feedback</label>
+              <textarea className="form-textarea" placeholder="Optional comments on paper quality or improvement areas…" value={form.remarks ?? ''} onChange={e => setForm(f => ({ ...f, remarks: e.target.value }))} />
             </div>
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowModal(false)}>Cancel</button>
               <button id="exam-save" className="btn btn-primary" onClick={handleSave} disabled={saving}>
-                {saving ? 'Saving…' : 'Save'}
+                {saving ? 'Saving…' : 'Save Grade'}
               </button>
             </div>
           </div>
@@ -323,23 +360,31 @@ export default function ExamsPage() {
       {/* Grade card modal */}
       {showGradeCard && gradeCardStudent && (
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowGradeCard(false) }}>
-          <div className="modal" style={{ maxWidth: 640 }}>
+          <div className="modal" style={{ maxWidth: 680 }}>
             <div className="modal-header">
-              <h2 className="modal-title">Grade card — {gradeCardStudent.name}</h2>
-              <button className="modal-close" onClick={() => setShowGradeCard(false)}>×</button>
+              <div>
+                <h2 className="modal-title">Student Academic Transcript</h2>
+                <p className="card-subtitle">{gradeCardStudent.name} — Comprehensive assessment ledger</p>
+              </div>
+              <button className="modal-close" onClick={() => setShowGradeCard(false)}>✕</button>
             </div>
-            <div style={{ marginBottom: 12 }}>
-              <button className="btn btn-secondary btn-sm" onClick={() => window.print()}>Print / save as PDF</button>
+            <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'flex-end' }}>
+              <button className="btn btn-secondary btn-sm" onClick={() => window.print()}>
+                🖨️ Print Transcript
+              </button>
             </div>
             {gradeCardRecords.length === 0 ? (
-              <div className="empty-state">No exam records for this student.</div>
+              <div className="empty-state">
+                <div className="empty-state-title">No exam entries on file</div>
+                <div className="empty-state-desc">This student has not yet been assigned any test scores.</div>
+              </div>
             ) : (
               <div className="table-wrapper">
                 <table className="data-table">
                   <thead>
                     <tr>
                       <th>Subject</th>
-                      <th>Exam type</th>
+                      <th>Exam Type</th>
                       <th>Date</th>
                       <th className="num">Marks</th>
                       <th className="num">Max</th>
@@ -350,15 +395,20 @@ export default function ExamsPage() {
                   <tbody>
                     {gradeCardRecords.map(r => {
                       const pct = Math.round((r.marks_obtained / r.max_marks) * 100)
+                      const grade = r.grade ?? computeGrade(r.marks_obtained, r.max_marks)
+                      let gradeBadgeClass = 'badge-success'
+                      if (grade === 'F') gradeBadgeClass = 'badge-danger'
+                      else if (grade === 'C' || grade === 'B') gradeBadgeClass = 'badge-warning'
+
                       return (
                         <tr key={r.id}>
-                          <td className="text-sm">{(r as any).subjects?.name ?? '—'}</td>
+                          <td className="text-sm font-semibold">{(r as any).subjects?.name ?? '—'}</td>
                           <td className="text-sm" style={{ textTransform: 'capitalize' }}>{r.exam_type}</td>
-                          <td className="text-sm text-muted">{r.exam_date ?? '—'}</td>
-                          <td className="num">{r.marks_obtained}</td>
-                          <td className="num text-muted">{r.max_marks}</td>
-                          <td className="num">{pct}%</td>
-                          <td style={{ fontWeight: 600, color: r.grade === 'F' ? 'var(--bordeaux)' : 'var(--sage)' }}>{r.grade ?? computeGrade(r.marks_obtained, r.max_marks)}</td>
+                          <td className="text-sm text-muted tabular-nums">{r.exam_date ?? '—'}</td>
+                          <td className="num tabular-nums">{r.marks_obtained}</td>
+                          <td className="num text-muted tabular-nums">{r.max_marks}</td>
+                          <td className="num tabular-nums">{pct}%</td>
+                          <td><span className={`badge ${gradeBadgeClass}`}>{grade}</span></td>
                         </tr>
                       )
                     })}
@@ -367,7 +417,7 @@ export default function ExamsPage() {
               </div>
             )}
             <div className="modal-footer">
-              <button className="btn btn-primary" onClick={() => setShowGradeCard(false)}>Close</button>
+              <button className="btn btn-primary" onClick={() => setShowGradeCard(false)}>Close Transcript</button>
             </div>
           </div>
         </div>

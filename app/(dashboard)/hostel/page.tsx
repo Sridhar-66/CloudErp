@@ -7,10 +7,17 @@ import PageHeader from '@/components/layout/PageHeader'
 import type { HostelAllocation, Student } from '@/lib/types/database.types'
 
 const STATUS_LABELS: Record<string, string> = {
-  allocated: 'Allocated', vacant: 'Vacant', requested: 'Requested', vacated: 'Vacated',
+  allocated: 'Allocated',
+  vacant: 'Vacant',
+  requested: 'Requested',
+  vacated: 'Vacated',
 }
+
 const STATUS_CLASS: Record<string, string> = {
-  allocated: 'status-green', vacant: 'status-muted', requested: 'status-brass', vacated: 'status-muted',
+  allocated: 'status-green',
+  vacant: 'status-muted',
+  requested: 'status-amber',
+  vacated: 'status-muted',
 }
 
 interface FormErrors { block?: string; room_number?: string }
@@ -139,20 +146,33 @@ export default function HostelPage() {
     return true
   })
 
-  if (loading) return <div className="loading">Loading hostel…</div>
+  if (loading) {
+    return (
+      <div className="loading">
+        <div className="loading-spinner" />
+        <span>Loading hostel records…</span>
+      </div>
+    )
+  }
 
   return (
     <>
       <PageHeader
-        title="Hostel"
-        subtitle="Hostel room allocations and requests"
+        title="Hostel & Accommodation"
+        subtitle="Manage resident room allocations, block occupancy capacity, and student housing requests"
+        icon="🏢"
+        accent="teal"
         action={
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 10 }}>
             {role === 'student' && (
-              <button id="hostel-request" className="btn btn-secondary" onClick={() => openNew(true)}>Request allocation</button>
+              <button id="hostel-request" className="btn btn-secondary" onClick={() => openNew(true)}>
+                <span>+</span> Request Room Allocation
+              </button>
             )}
             {canWrite && (
-              <button id="hostel-new" className="btn btn-primary" onClick={() => openNew(false)}>Allocate room</button>
+              <button id="hostel-new" className="btn btn-primary" onClick={() => openNew(false)}>
+                <span>+</span> Allocate Room
+              </button>
             )}
           </div>
         }
@@ -161,13 +181,26 @@ export default function HostelPage() {
       {/* Occupancy summary */}
       {blockSummary.length > 0 && (
         <div className="panel" style={{ marginBottom: 24 }}>
-          <div className="panel-header"><h2 className="panel-title">Occupancy by block</h2></div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 1, background: 'var(--line)', border: '1px solid var(--line)' }}>
+          <div className="panel-header">
+            <div>
+              <h2 className="panel-title">Hostel Block Occupancy</h2>
+              <p className="card-subtitle">Active room allocations by residential hall</p>
+            </div>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 16 }}>
             {blockSummary.map(([block, { allocated, total }]) => (
-              <div key={block} style={{ background: 'var(--paper)', padding: '16px 20px' }}>
-                <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--text-md)', fontWeight: 300 }}>{block}</div>
-                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--ink-muted)', marginTop: 4 }}>
-                  <span style={{ color: 'var(--sage)' }}>{allocated}</span> / {total} allocated
+              <div
+                key={block}
+                style={{
+                  background: 'var(--slate-50)',
+                  borderRadius: 'var(--radius)',
+                  border: '1px solid var(--border-color)',
+                  padding: '16px',
+                }}
+              >
+                <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--slate-900)' }}>Block {block}</div>
+                <div style={{ fontSize: '13px', color: 'var(--slate-600)', marginTop: 6 }}>
+                  <span style={{ color: 'var(--success-text)', fontWeight: 700 }}>{allocated}</span> / {total} occupied
                 </div>
               </div>
             ))}
@@ -179,51 +212,64 @@ export default function HostelPage() {
       {role !== 'student' && (
         <div className="toolbar">
           <div className="toolbar-left">
-            <input
-              className="form-input"
-              style={{ width: 220, padding: '6px 0' }}
-              placeholder="Search by student name…"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-            />
-            <select className="form-select" style={{ width: 160 }} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
-              <option value="all">All statuses</option>
+            <div className="search-input-wrapper">
+              <span className="search-icon">🔍</span>
+              <input
+                className="form-input"
+                placeholder="Search by student name…"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+              />
+            </div>
+            <select className="form-select" style={{ width: 170 }} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
+              <option value="all">All Statuses</option>
               {Object.entries(STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </div>
-          <div className="text-sm text-muted">{filtered.length} record{filtered.length !== 1 ? 's' : ''}</div>
+          <div className="text-sm text-muted font-semibold">{filtered.length} resident{filtered.length !== 1 ? 's' : ''}</div>
         </div>
       )}
 
       <div className="panel">
         <div className="table-wrapper">
           {filtered.length === 0 ? (
-            <div className="empty-state">No hostel records found.</div>
+            <div className="empty-state">
+              <div className="empty-state-icon">🏢</div>
+              <div className="empty-state-title">No hostel allocations found</div>
+              <div className="empty-state-desc">Allocate a room above or adjust your search parameters.</div>
+            </div>
           ) : (
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Student</th>
+                  <th>Student Name</th>
                   <th>Block</th>
-                  <th>Room</th>
-                  <th>Allocation date</th>
+                  <th>Room No.</th>
+                  <th>Allocation Date</th>
                   <th>Status</th>
                   <th>Remarks</th>
-                  {canWrite && <th>Actions</th>}
+                  {canWrite && <th style={{ textAlign: 'right' }}>Actions</th>}
                 </tr>
               </thead>
               <tbody>
                 {filtered.map(r => (
                   <tr key={r.id}>
-                    <td style={{ fontWeight: 500 }}>{(r as any).students?.name ?? '—'}</td>
-                    <td className="text-sm">{r.block}</td>
-                    <td className="text-sm">{r.room_number}</td>
-                    <td className="text-sm text-muted">{r.allocation_date ?? '—'}</td>
-                    <td><span className={`status ${STATUS_CLASS[r.status]}`}>{STATUS_LABELS[r.status]}</span></td>
+                    <td>
+                      <div style={{ fontWeight: 600, color: 'var(--slate-900)' }}>{(r as any).students?.name ?? '—'}</div>
+                      <div className="text-xs text-muted">{(r as any).students?.email ?? ''}</div>
+                    </td>
+                    <td className="text-sm font-semibold">Block {r.block}</td>
+                    <td className="text-sm tabular-nums">{r.room_number}</td>
+                    <td className="text-sm text-muted tabular-nums">{r.allocation_date ?? '—'}</td>
+                    <td>
+                      <span className={`status ${STATUS_CLASS[r.status] || 'status-muted'}`}>
+                        {STATUS_LABELS[r.status] || r.status}
+                      </span>
+                    </td>
                     <td className="text-sm text-muted">{r.remarks ?? '—'}</td>
                     {canWrite && (
-                      <td>
-                        <div style={{ display: 'flex', gap: 8 }}>
+                      <td style={{ textAlign: 'right' }}>
+                        <div style={{ display: 'inline-flex', gap: 6 }}>
                           <button className="btn btn-secondary btn-sm" onClick={() => openEdit(r)}>Edit</button>
                           {r.status === 'allocated' && (
                             <button className="btn btn-secondary btn-sm" onClick={() => handleVacate(r)}>Vacate</button>
@@ -244,13 +290,18 @@ export default function HostelPage() {
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowModal(false) }}>
           <div className="modal">
             <div className="modal-header">
-              <h2 className="modal-title">{editing ? 'Edit hostel record' : form.status === 'requested' ? 'Room change request' : 'Allocate room'}</h2>
-              <button className="modal-close" onClick={() => setShowModal(false)}>×</button>
+              <div>
+                <h2 className="modal-title">
+                  {editing ? 'Edit Hostel Allocation' : form.status === 'requested' ? 'Room Allocation Request' : 'Allocate Hostel Room'}
+                </h2>
+                <p className="card-subtitle">Specify residence block and room number</p>
+              </div>
+              <button className="modal-close" onClick={() => setShowModal(false)}>✕</button>
             </div>
             {error && <div className="auth-error">{error}</div>}
             {role !== 'student' && (
               <div className="form-group">
-                <label className="form-label">Student *</label>
+                <label className="form-label">Student <span className="req">*</span></label>
                 <select className="form-select" value={form.student_id ?? ''} onChange={e => setForm(f => ({ ...f, student_id: e.target.value }))}>
                   <option value="">Select student</option>
                   {students.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -259,37 +310,49 @@ export default function HostelPage() {
             )}
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Block / building *</label>
-                <input className="form-input" value={form.block ?? ''} onChange={e => { setForm(f => ({ ...f, block: e.target.value })); setFormErrors(fe => ({ ...fe, block: undefined })) }} />
+                <label className="form-label">Block / Building <span className="req">*</span></label>
+                <input
+                  className="form-input"
+                  placeholder="e.g. A, B, Boys Hostel 1"
+                  value={form.block ?? ''}
+                  onChange={e => { setForm(f => ({ ...f, block: e.target.value })); setFormErrors(fe => ({ ...fe, block: undefined })) }}
+                />
                 {formErrors.block && <span className="form-error">{formErrors.block}</span>}
               </div>
               <div className="form-group">
-                <label className="form-label">Room number *</label>
-                <input className="form-input" value={form.room_number ?? ''} onChange={e => { setForm(f => ({ ...f, room_number: e.target.value })); setFormErrors(fe => ({ ...fe, room_number: undefined })) }} />
+                <label className="form-label">Room Number <span className="req">*</span></label>
+                <input
+                  className="form-input"
+                  placeholder="e.g. 204, G-12"
+                  value={form.room_number ?? ''}
+                  onChange={e => { setForm(f => ({ ...f, room_number: e.target.value })); setFormErrors(fe => ({ ...fe, room_number: undefined })) }}
+                />
                 {formErrors.room_number && <span className="form-error">{formErrors.room_number}</span>}
               </div>
             </div>
             {canWrite && (
               <div className="form-row">
                 <div className="form-group">
-                  <label className="form-label">Status</label>
+                  <label className="form-label">Allocation Status</label>
                   <select className="form-select" value={form.status ?? 'allocated'} onChange={e => setForm(f => ({ ...f, status: e.target.value as HostelAllocation['status'] }))}>
                     {Object.entries(STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   </select>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Allocation date</label>
+                  <label className="form-label">Allocation Date</label>
                   <input type="date" className="form-input" value={form.allocation_date ?? ''} onChange={e => setForm(f => ({ ...f, allocation_date: e.target.value }))} />
                 </div>
               </div>
             )}
             <div className="form-group">
-              <label className="form-label">Remarks</label>
-              <textarea className="form-textarea" value={form.remarks ?? ''} onChange={e => setForm(f => ({ ...f, remarks: e.target.value }))} />
+              <label className="form-label">Remarks / Special Requirements</label>
+              <textarea className="form-textarea" placeholder="Optional notes regarding warden approval, bunk assignment…" value={form.remarks ?? ''} onChange={e => setForm(f => ({ ...f, remarks: e.target.value }))} />
             </div>
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowModal(false)}>Cancel</button>
-              <button id="hostel-save" className="btn btn-primary" onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+              <button id="hostel-save" className="btn btn-primary" onClick={handleSave} disabled={saving}>
+                {saving ? 'Saving…' : 'Save Allocation'}
+              </button>
             </div>
           </div>
         </div>

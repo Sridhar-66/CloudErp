@@ -7,7 +7,7 @@ import PageHeader from '@/components/layout/PageHeader'
 import type { Attendance, Student, Subject, Section } from '@/lib/types/database.types'
 
 const STATUS_LABELS: Record<string, string> = { present: 'Present', absent: 'Absent', late: 'Late' }
-const STATUS_CLASS: Record<string, string> = { present: 'status-green', absent: 'status-red', late: 'status-brass' }
+const STATUS_CLASS: Record<string, string> = { present: 'status-green', absent: 'status-red', late: 'status-amber' }
 
 interface BulkRow { student_id: string; name: string; status: 'present' | 'absent' | 'late' }
 
@@ -162,14 +162,21 @@ export default function AttendancePage() {
     }))
     const res = await supabase.from('attendance').insert(rows)
     if (res.error) { setBulkError(res.error.message); setBulkSaving(false); return }
-    setBulkSuccess(`Attendance marked for ${bulkRows.length} student${bulkRows.length !== 1 ? 's' : ''}.`)
+    setBulkSuccess(`Attendance recorded for ${bulkRows.length} student${bulkRows.length !== 1 ? 's' : ''}.`)
     setBulkRows([])
     loadData()
     setBulkSaving(false)
   }
 
   const canWrite = role === 'faculty' || role === 'principal' || role === 'super_admin'
-  if (loading) return <div className="loading">Loading attendance…</div>
+  if (loading) {
+    return (
+      <div className="loading">
+        <div className="loading-spinner" />
+        <span>Loading attendance…</span>
+      </div>
+    )
+  }
 
   // Compute summary for student
   const attended = records.filter(r => r.status === 'present').length
@@ -180,41 +187,65 @@ export default function AttendancePage() {
     <>
       <PageHeader
         title="Attendance"
-        subtitle="Class attendance records"
+        subtitle="Track class attendance logs, aggregate percentages, and bulk register session attendance"
+        icon="📅"
+        accent="emerald"
         action={canWrite && role !== 'principal' ? (
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button id="attendance-new" className="btn btn-primary" onClick={openNew}>Mark attendance</button>
-          </div>
+          <button id="attendance-new" className="btn btn-primary" onClick={openNew}>
+            <span>+</span> Mark Individual Attendance
+          </button>
         ) : undefined}
       />
 
       {role === 'student' && total > 0 && (
-        <div className="stats-grid" style={{ marginBottom: 24 }}>
-          <div className="stat-cell">
-            <div className="stat-value" style={{ color: pct && pct < 75 ? 'var(--bordeaux)' : 'var(--sage)' }}>{pct ?? '—'}%</div>
-            <div className="stat-label">Overall attendance</div>
+        <div className="stats-grid">
+          <div className="stat-card">
+            <div className="stat-card-top">
+              <span className="stat-label">Overall Attendance</span>
+              <div className="stat-icon-chip" style={{ background: 'var(--chip-emerald-bg)', color: 'var(--chip-emerald-text)' }}>
+                📊
+              </div>
+            </div>
+            <div className="stat-value" style={{ color: pct && pct < 75 ? 'var(--danger-text)' : 'var(--success-text)' }}>
+              {pct ?? '—'}%
+            </div>
+            <span className="text-xs text-muted">Minimum 75% required for examination</span>
           </div>
-          <div className="stat-cell">
+
+          <div className="stat-card">
+            <div className="stat-card-top">
+              <span className="stat-label">Classes Attended</span>
+              <div className="stat-icon-chip" style={{ background: 'var(--chip-emerald-bg)', color: 'var(--chip-emerald-text)' }}>
+                ✅
+              </div>
+            </div>
             <div className="stat-value">{attended}</div>
-            <div className="stat-label">Classes attended</div>
+            <span className="text-xs text-muted">Sessions present</span>
           </div>
-          <div className="stat-cell">
+
+          <div className="stat-card">
+            <div className="stat-card-top">
+              <span className="stat-label">Classes Absent</span>
+              <div className="stat-icon-chip" style={{ background: 'var(--chip-rose-bg)', color: 'var(--chip-rose-text)' }}>
+                ❌
+              </div>
+            </div>
             <div className="stat-value">{total - attended}</div>
-            <div className="stat-label">Classes absent</div>
+            <span className="text-xs text-muted">Sessions missed</span>
           </div>
         </div>
       )}
 
       {/* Tabs for faculty/admin */}
       {canWrite && role !== 'principal' && (
-        <div style={{ display: 'flex', gap: 0, marginBottom: 20, borderBottom: '1px solid var(--line)' }}>
+        <div className="tabs-container">
           {(['history', 'bulk'] as const).map(t => (
             <button
               key={t}
-              style={{ padding: '8px 16px', background: 'none', border: 'none', borderBottom: tab === t ? '2px solid var(--brass)' : '2px solid transparent', cursor: 'pointer', fontSize: 'var(--text-sm)', color: tab === t ? 'var(--ink)' : 'var(--ink-muted)', fontFamily: 'var(--font-body)' }}
+              className={`tab-btn${tab === t ? ' active' : ''}`}
               onClick={() => setTab(t)}
             >
-              {t === 'history' ? 'History' : 'Bulk mark'}
+              {t === 'history' ? 'Attendance History' : 'Bulk Session Register'}
             </button>
           ))}
         </div>
@@ -224,37 +255,43 @@ export default function AttendancePage() {
       {tab === 'bulk' && canWrite && (
         <div className="panel" style={{ marginBottom: 24 }}>
           <div className="panel-header">
-            <h2 className="panel-title">Bulk mark attendance</h2>
+            <div>
+              <h2 className="panel-title">Bulk Session Attendance Register</h2>
+              <p className="card-subtitle">Select section and date to quickly mark roll call for all enrolled students</p>
+            </div>
           </div>
-          {bulkError && <div className="auth-error" style={{ marginBottom: 16 }}>{bulkError}</div>}
+
+          {bulkError && <div className="auth-error">{bulkError}</div>}
           {bulkSuccess && (
-            <div style={{ background: 'rgba(92,107,87,0.08)', border: '1px solid var(--sage)', borderRadius: 'var(--radius)', padding: '10px 14px', marginBottom: 16, fontSize: 'var(--text-sm)', color: 'var(--sage)' }}>
-              {bulkSuccess}
+            <div style={{ background: 'var(--success-bg)', border: '1px solid var(--success-ring)', borderRadius: 'var(--radius)', padding: '12px 16px', marginBottom: 18, fontSize: 'var(--text-sm)', color: 'var(--success-text)', fontWeight: 500 }}>
+              ✓ {bulkSuccess}
             </div>
           )}
+
           <div className="form-row">
             <div className="form-group">
-              <label className="form-label">Section *</label>
+              <label className="form-label">Academic Section <span className="req">*</span></label>
               <select className="form-select" value={bulkSection} onChange={e => { setBulkSection(e.target.value); setBulkRows([]); setBulkSuccess(null) }}>
                 <option value="">Select section</option>
                 {sections.map(s => <option key={s.id} value={s.id}>{s.name} ({s.academic_year})</option>)}
               </select>
             </div>
             <div className="form-group">
-              <label className="form-label">Subject</label>
+              <label className="form-label">Subject / Course Module</label>
               <select className="form-select" value={bulkSubject} onChange={e => setBulkSubject(e.target.value)}>
-                <option value="">All / no subject</option>
+                <option value="">All / General Session</option>
                 {subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </div>
             <div className="form-group">
-              <label className="form-label">Date *</label>
+              <label className="form-label">Session Date <span className="req">*</span></label>
               <input type="date" className="form-input" value={bulkDate} onChange={e => setBulkDate(e.target.value)} />
             </div>
           </div>
-          <div style={{ marginBottom: 16 }}>
+
+          <div style={{ marginBottom: 20 }}>
             <button className="btn btn-secondary" onClick={loadBulkStudents} disabled={bulkLoading || !bulkSection}>
-              {bulkLoading ? 'Loading…' : 'Load students'}
+              {bulkLoading ? 'Loading roster…' : 'Load Class Roster'}
             </button>
           </div>
 
@@ -264,31 +301,40 @@ export default function AttendancePage() {
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Student</th>
-                      <th>Status</th>
+                      <th>Student Name</th>
+                      <th style={{ textAlign: 'right' }}>Attendance Status</th>
                     </tr>
                   </thead>
                   <tbody>
                     {bulkRows.map(r => (
                       <tr key={r.student_id}>
-                        <td style={{ fontWeight: 500 }}>{r.name}</td>
-                        <td>
-                          <div style={{ display: 'flex', gap: 8 }}>
-                            {(['present', 'absent', 'late'] as const).map(s => (
-                              <button
-                                key={s}
-                                className={`btn btn-sm`}
-                                style={{
-                                  background: r.status === s ? (s === 'present' ? 'var(--sage)' : s === 'absent' ? 'var(--bordeaux)' : 'var(--brass)') : 'transparent',
-                                  color: r.status === s ? 'var(--paper)' : 'var(--ink-muted)',
-                                  border: `1px solid ${s === 'present' ? 'var(--sage)' : s === 'absent' ? 'var(--bordeaux)' : 'var(--brass)'}`,
-                                  textTransform: 'capitalize',
-                                }}
-                                onClick={() => setBulkRowStatus(r.student_id, s)}
-                              >
-                                {STATUS_LABELS[s]}
-                              </button>
-                            ))}
+                        <td style={{ fontWeight: 600, color: 'var(--slate-900)' }}>{r.name}</td>
+                        <td style={{ textAlign: 'right' }}>
+                          <div style={{ display: 'inline-flex', gap: 6 }}>
+                            {(['present', 'absent', 'late'] as const).map(s => {
+                              const isSelected = r.status === s
+                              let activeBg = 'var(--primary)'
+                              let activeText = '#fff'
+                              if (s === 'present') { activeBg = 'var(--success)'; activeText = '#fff' }
+                              if (s === 'absent') { activeBg = 'var(--danger)'; activeText = '#fff' }
+                              if (s === 'late') { activeBg = 'var(--warning)'; activeText = '#fff' }
+
+                              return (
+                                <button
+                                  key={s}
+                                  className="btn btn-sm"
+                                  style={{
+                                    background: isSelected ? activeBg : 'var(--surface)',
+                                    color: isSelected ? activeText : 'var(--slate-600)',
+                                    borderColor: isSelected ? activeBg : 'var(--slate-300)',
+                                    fontWeight: isSelected ? 600 : 400,
+                                  }}
+                                  onClick={() => setBulkRowStatus(r.student_id, s)}
+                                >
+                                  {STATUS_LABELS[s]}
+                                </button>
+                              )
+                            })}
                           </div>
                         </td>
                       </tr>
@@ -296,9 +342,9 @@ export default function AttendancePage() {
                   </tbody>
                 </table>
               </div>
-              <div style={{ marginTop: 16, display: 'flex', justifyContent: 'flex-end' }}>
+              <div style={{ marginTop: 20, display: 'flex', justifyContent: 'flex-end' }}>
                 <button id="attendance-bulk-save" className="btn btn-primary" onClick={handleBulkSave} disabled={bulkSaving}>
-                  {bulkSaving ? 'Saving…' : `Save attendance for ${bulkRows.length} students`}
+                  {bulkSaving ? 'Saving roster…' : `Save Attendance for ${bulkRows.length} Students`}
                 </button>
               </div>
             </>
@@ -312,48 +358,52 @@ export default function AttendancePage() {
           {role !== 'student' && (
             <div className="toolbar">
               <div className="toolbar-left">
-                <input type="date" className="form-input" style={{ width: 150, padding: '6px 0' }} placeholder="From" value={filterFrom} onChange={e => setFilterFrom(e.target.value)} />
+                <input type="date" className="form-input" style={{ width: 140 }} placeholder="From" value={filterFrom} onChange={e => setFilterFrom(e.target.value)} />
                 <span className="text-muted text-sm">to</span>
-                <input type="date" className="form-input" style={{ width: 150, padding: '6px 0' }} placeholder="To" value={filterTo} onChange={e => setFilterTo(e.target.value)} />
-                <select className="form-select" style={{ width: 160 }} value={filterSubject} onChange={e => setFilterSubject(e.target.value)}>
-                  <option value="">All subjects</option>
+                <input type="date" className="form-input" style={{ width: 140 }} placeholder="To" value={filterTo} onChange={e => setFilterTo(e.target.value)} />
+                <select className="form-select" style={{ width: 180 }} value={filterSubject} onChange={e => setFilterSubject(e.target.value)}>
+                  <option value="">All Subjects</option>
                   {subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
                 {(filterFrom || filterTo || filterSubject) && (
-                  <button className="btn btn-secondary btn-sm" onClick={() => { setFilterFrom(''); setFilterTo(''); setFilterSubject('') }}>Clear filters</button>
+                  <button className="btn btn-secondary btn-sm" onClick={() => { setFilterFrom(''); setFilterTo(''); setFilterSubject('') }}>Clear Filters</button>
                 )}
               </div>
-              <div className="text-sm text-muted">{filtered.length} record{filtered.length !== 1 ? 's' : ''}</div>
+              <div className="text-sm text-muted font-semibold">{filtered.length} log{filtered.length !== 1 ? 's' : ''}</div>
             </div>
           )}
 
           <div className="panel">
             <div className="table-wrapper">
               {filtered.length === 0 ? (
-                <div className="empty-state">No attendance records found.</div>
+                <div className="empty-state">
+                  <div className="empty-state-icon">📅</div>
+                  <div className="empty-state-title">No attendance records found</div>
+                  <div className="empty-state-desc">Select a different date range or record a new attendance entry.</div>
+                </div>
               ) : (
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Date</th>
+                      <th>Session Date</th>
                       {role !== 'student' && <th>Student</th>}
                       <th>Subject</th>
                       <th>Status</th>
-                      {role !== 'student' && <th>Marked by</th>}
-                      {canWrite && role !== 'principal' && <th>Actions</th>}
+                      {role !== 'student' && <th>Recorded By</th>}
+                      {canWrite && role !== 'principal' && <th style={{ textAlign: 'right' }}>Actions</th>}
                     </tr>
                   </thead>
                   <tbody>
                     {filtered.map(r => (
                       <tr key={r.id}>
-                        <td className="text-sm">{r.date}</td>
-                        {role !== 'student' && <td style={{ fontWeight: 500 }}>{(r as any).students?.name ?? '—'}</td>}
+                        <td className="text-sm tabular-nums" style={{ fontWeight: 500 }}>{r.date}</td>
+                        {role !== 'student' && <td style={{ fontWeight: 600, color: 'var(--slate-900)' }}>{(r as any).students?.name ?? '—'}</td>}
                         <td className="text-sm">{(r as any).subjects?.name ?? '—'}</td>
-                        <td><span className={`status ${STATUS_CLASS[r.status]}`}>{STATUS_LABELS[r.status]}</span></td>
+                        <td><span className={`status ${STATUS_CLASS[r.status] || 'status-muted'}`}>{STATUS_LABELS[r.status] || r.status}</span></td>
                         {role !== 'student' && <td className="text-sm text-muted">{(r as any).faculty?.name ?? '—'}</td>}
                         {canWrite && role !== 'principal' && (
-                          <td>
-                            <div style={{ display: 'flex', gap: 8 }}>
+                          <td style={{ textAlign: 'right' }}>
+                            <div style={{ display: 'inline-flex', gap: 6 }}>
                               <button className="btn btn-secondary btn-sm" onClick={() => openEdit(r)}>Edit</button>
                               <button className="btn btn-danger btn-sm" onClick={() => handleDelete(r)}>Delete</button>
                             </div>
@@ -373,14 +423,17 @@ export default function AttendancePage() {
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowModal(false) }}>
           <div className="modal">
             <div className="modal-header">
-              <h2 className="modal-title">{editing ? 'Edit attendance' : 'Mark attendance'}</h2>
-              <button className="modal-close" onClick={() => setShowModal(false)}>×</button>
+              <div>
+                <h2 className="modal-title">{editing ? 'Edit Attendance Record' : 'Record Session Attendance'}</h2>
+                <p className="card-subtitle">Mark student attendance status for class session</p>
+              </div>
+              <button className="modal-close" onClick={() => setShowModal(false)}>✕</button>
             </div>
             {error && <div className="auth-error">{error}</div>}
             {formError && <div className="auth-error">{formError}</div>}
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Student *</label>
+                <label className="form-label">Student <span className="req">*</span></label>
                 <select className="form-select" value={form.student_id ?? ''} onChange={e => { setForm(f => ({ ...f, student_id: e.target.value })); setFormError(null) }}>
                   <option value="">Select student</option>
                   {students.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -396,11 +449,11 @@ export default function AttendancePage() {
             </div>
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Date *</label>
+                <label className="form-label">Session Date <span className="req">*</span></label>
                 <input type="date" className="form-input" value={form.date ?? ''} onChange={e => { setForm(f => ({ ...f, date: e.target.value })); setFormError(null) }} />
               </div>
               <div className="form-group">
-                <label className="form-label">Status *</label>
+                <label className="form-label">Status <span className="req">*</span></label>
                 <select className="form-select" value={form.status ?? 'present'} onChange={e => setForm(f => ({ ...f, status: e.target.value as Attendance['status'] }))}>
                   {Object.entries(STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
@@ -409,7 +462,7 @@ export default function AttendancePage() {
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowModal(false)}>Cancel</button>
               <button id="attendance-save" className="btn btn-primary" onClick={handleSave} disabled={saving}>
-                {saving ? 'Saving…' : 'Save'}
+                {saving ? 'Saving…' : 'Save Record'}
               </button>
             </div>
           </div>

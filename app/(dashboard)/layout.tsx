@@ -1,4 +1,5 @@
 import Sidebar from '@/components/layout/Sidebar'
+import TopBar from '@/components/layout/TopBar'
 
 export default function DashboardLayout({
   children,
@@ -8,7 +9,10 @@ export default function DashboardLayout({
   return (
     <div className="app-shell">
       <Sidebar />
-      <main className="main-content">{children}</main>
+      <div className="app-main">
+        <TopBar />
+        <main className="main-content">{children}</main>
+      </div>
     </div>
   )
 }

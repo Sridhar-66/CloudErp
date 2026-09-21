@@ -78,12 +78,18 @@ export default function NoticesPage() {
     loadData()
   }
 
-  // Faculty can post; only admin or own-post can edit/delete
   const canPost = role === 'principal' || role === 'super_admin' || role === 'faculty'
   const canEditNotice = (n: Notice) =>
     role === 'principal' || role === 'super_admin' || (role === 'faculty' && n.posted_by === user?.id)
 
-  if (loading) return <div className="loading">Loading notices…</div>
+  if (loading) {
+    return (
+      <div className="loading">
+        <div className="loading-spinner" />
+        <span>Loading institutional notices…</span>
+      </div>
+    )
+  }
 
   const today = new Date().toISOString().slice(0, 10)
   const activeNotices = notices.filter(n => !n.expiry_date || n.expiry_date >= today)
@@ -93,8 +99,10 @@ export default function NoticesPage() {
   return (
     <>
       <PageHeader
-        title="Notices"
-        subtitle="Announcements and college-wide communications"
+        title="Institutional Notices"
+        subtitle="Broadcast campus announcements, administrative circulars, and departmental updates"
+        icon="📢"
+        accent="amber"
         action={canPost ? (
           <button id="notice-new" className="btn btn-primary" onClick={() => {
             setEditing(null)
@@ -102,65 +110,112 @@ export default function NoticesPage() {
             setFormErrors({})
             setShowModal(true)
             setError(null)
-          }}>Post notice</button>
+          }}>
+            <span>+</span> Post Notice
+          </button>
         ) : undefined}
       />
 
       {/* Toggle expired */}
       <div className="toolbar">
         <div className="toolbar-left">
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--text-sm)', cursor: 'pointer' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--text-sm)', color: 'var(--slate-700)', cursor: 'pointer', fontWeight: 500 }}>
             <input type="checkbox" checked={showExpired} onChange={e => setShowExpired(e.target.checked)} />
-            Show expired notices
+            Show expired announcements
           </label>
         </div>
-        <div className="text-sm text-muted">{displayed.length} notice{displayed.length !== 1 ? 's' : ''}</div>
+        <div className="text-sm text-muted font-semibold">{displayed.length} bulletin{displayed.length !== 1 ? 's' : ''}</div>
       </div>
 
       {displayed.length === 0 ? (
-        <div className="panel"><div className="empty-state">{showExpired ? 'No expired notices.' : 'No active notices.'}</div></div>
+        <div className="panel">
+          <div className="empty-state">
+            <div className="empty-state-icon">📢</div>
+            <div className="empty-state-title">{showExpired ? 'No expired notices' : 'No active bulletins on board'}</div>
+            <div className="empty-state-desc">New institutional circulars will be published here.</div>
+          </div>
+        </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 1, background: 'var(--line)', border: '1px solid var(--line)' }}>
-          {displayed.map(n => (
-            <div key={n.id} style={{ background: 'var(--paper)', padding: '20px 24px' }}>
-              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
-                <div style={{ flex: 1 }}>
-                  <button
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', padding: 0, width: '100%' }}
-                    onClick={() => setExpanded(expanded === n.id ? null : n.id)}
-                  >
-                    <div style={{ fontWeight: 500, color: 'var(--ink)', fontSize: 'var(--text-base)', marginBottom: 4 }}>
-                      {n.title}
-                      {n.expiry_date && n.expiry_date < today && (
-                        <span className="status status-muted" style={{ marginLeft: 10, fontSize: 'var(--text-xs)' }}>Expired</span>
-                      )}
-                    </div>
-                    <div className="text-xs text-muted">
-                      {n.post_date} · {n.target_audience === 'all' ? 'All' : n.target_audience}
-                      {n.expiry_date && ` · Expires ${n.expiry_date}`}
-                    </div>
-                  </button>
-                  {expanded === n.id && (
-                    <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--line)', fontSize: 'var(--text-sm)', color: 'var(--ink)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
-                      {n.body}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {displayed.map(n => {
+            const isExpanded = expanded === n.id
+            const isExpired = n.expiry_date && n.expiry_date < today
+
+            return (
+              <div
+                key={n.id}
+                className="card"
+                style={{
+                  padding: '20px 24px',
+                  borderLeft: isExpired ? '4px solid var(--slate-400)' : '4px solid var(--primary)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
+                  <div style={{ flex: 1 }}>
+                    <button
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        padding: 0,
+                        width: '100%',
+                      }}
+                      onClick={() => setExpanded(isExpanded ? null : n.id)}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
+                        <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--slate-900)' }}>
+                          {n.title}
+                        </h3>
+                        {isExpired && (
+                          <span className="badge badge-neutral">Expired</span>
+                        )}
+                        <span className="badge badge-info" style={{ textTransform: 'capitalize' }}>
+                          Audience: {n.target_audience === 'all' ? 'All Campus' : n.target_audience}
+                        </span>
+                      </div>
+                      <div className="text-xs text-muted" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span>📅 Posted: {n.post_date}</span>
+                        {n.expiry_date && <span>• ⏳ Expires: {n.expiry_date}</span>}
+                        <span style={{ color: 'var(--primary)', fontWeight: 500, marginLeft: 'auto' }}>
+                          {isExpanded ? '▲ Hide details' : '▼ Read full announcement'}
+                        </span>
+                      </div>
+                    </button>
+
+                    {isExpanded && (
+                      <div
+                        style={{
+                          marginTop: 16,
+                          paddingTop: 16,
+                          borderTop: '1px solid var(--slate-100)',
+                          fontSize: '14px',
+                          color: 'var(--slate-700)',
+                          lineHeight: 1.65,
+                          whiteSpace: 'pre-wrap',
+                        }}
+                      >
+                        {n.body}
+                      </div>
+                    )}
+                  </div>
+
+                  {canEditNotice(n) && (
+                    <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                      <button className="btn btn-secondary btn-sm" onClick={() => {
+                        setEditing(n)
+                        setForm({ ...n })
+                        setFormErrors({})
+                        setShowModal(true)
+                        setError(null)
+                      }}>Edit</button>
+                      <button className="btn btn-danger btn-sm" onClick={() => handleDelete(n)}>Delete</button>
                     </div>
                   )}
                 </div>
-                {canEditNotice(n) && (
-                  <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                    <button className="btn btn-secondary btn-sm" onClick={() => {
-                      setEditing(n)
-                      setForm({ ...n })
-                      setFormErrors({})
-                      setShowModal(true)
-                      setError(null)
-                    }}>Edit</button>
-                    <button className="btn btn-danger btn-sm" onClick={() => handleDelete(n)}>Delete</button>
-                  </div>
-                )}
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
 
@@ -168,24 +223,29 @@ export default function NoticesPage() {
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowModal(false) }}>
           <div className="modal">
             <div className="modal-header">
-              <h2 className="modal-title">{editing ? 'Edit notice' : 'Post notice'}</h2>
-              <button className="modal-close" onClick={() => setShowModal(false)}>×</button>
+              <div>
+                <h2 className="modal-title">{editing ? 'Edit Notice' : 'Post Campus Notice'}</h2>
+                <p className="card-subtitle">Broadcast message to students and staff</p>
+              </div>
+              <button className="modal-close" onClick={() => setShowModal(false)}>✕</button>
             </div>
             {error && <div className="auth-error">{error}</div>}
             <div className="form-group">
-              <label className="form-label">Title *</label>
+              <label className="form-label">Notice Subject / Title <span className="req">*</span></label>
               <input
                 className="form-input"
+                placeholder="e.g. Schedule for Mid-Term Practical Examinations"
                 value={form.title ?? ''}
                 onChange={e => { setForm(f => ({ ...f, title: e.target.value })); setFormErrors(fe => ({ ...fe, title: undefined })) }}
               />
               {formErrors.title && <span className="form-error">{formErrors.title}</span>}
             </div>
             <div className="form-group">
-              <label className="form-label">Body *</label>
+              <label className="form-label">Notice Content & Description <span className="req">*</span></label>
               <textarea
                 className="form-textarea"
-                style={{ minHeight: 120 }}
+                placeholder="Enter the full official statement or circular instructions…"
+                style={{ minHeight: 140 }}
                 value={form.body ?? ''}
                 onChange={e => { setForm(f => ({ ...f, body: e.target.value })); setFormErrors(fe => ({ ...fe, body: undefined })) }}
               />
@@ -193,11 +253,11 @@ export default function NoticesPage() {
             </div>
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Target audience</label>
+                <label className="form-label">Target Audience</label>
                 <select className="form-select" value={form.target_audience ?? 'all'} onChange={e => setForm(f => ({ ...f, target_audience: e.target.value as Notice['target_audience'], target_id: undefined }))}>
-                  <option value="all">All</option>
-                  <option value="department">Department</option>
-                  <option value="section">Section</option>
+                  <option value="all">Entire Institution</option>
+                  <option value="department">Specific Department</option>
+                  <option value="section">Specific Section</option>
                 </select>
               </div>
               {form.target_audience === 'department' && (
@@ -220,12 +280,14 @@ export default function NoticesPage() {
               )}
             </div>
             <div className="form-group">
-              <label className="form-label">Expiry date (optional)</label>
+              <label className="form-label">Expiration Date (Optional)</label>
               <input type="date" className="form-input" value={form.expiry_date ?? ''} onChange={e => setForm(f => ({ ...f, expiry_date: e.target.value }))} />
             </div>
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowModal(false)}>Cancel</button>
-              <button id="notice-save" className="btn btn-primary" onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Post'}</button>
+              <button id="notice-save" className="btn btn-primary" onClick={handleSave} disabled={saving}>
+                {saving ? 'Publishing…' : 'Publish Notice'}
+              </button>
             </div>
           </div>
         </div>
